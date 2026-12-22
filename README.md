@@ -40,14 +40,20 @@ hypothesis. **It has not been tested yet.**
 
 ## Status
 
-Early, step 2 of the plan below. What exists today:
+Early: step 3 of the plan below (the evaluation) is in progress, with one of five tasks run by hand. What exists today:
 
 - [`skills/rsdd`](skills/rsdd): the whole cycle as a skill for a coding agent
   (written for Claude Code). The orchestrator in `SKILL.md` launches agents A,
   B and C as separate clean-context subagents with the briefs in
   [`agents/`](skills/rsdd/agents), and asks the human in between.
 
-There is no engine, CLI or configuration.
+- [`engine`](engine): `rsdd-eval`, the evaluation engine (Rust). It runs the
+  three variants of [the evaluation](docs/evaluation.md) in separate git
+  worktrees through Claude Code or pi, blinds and shuffles their questions,
+  records the human's marks and writes the task report and the summary. See
+  [`docs/engine-design.md`](docs/engine-design.md) and
+  [`DECISIONS.md`](DECISIONS.md). Build and test with `cargo test` in
+  `engine/`. It has not yet run a real task end to end.
 
 ## Rules
 
