@@ -598,7 +598,8 @@ fn file_name(stem: &str, suffix: Option<&str>, ext: &str) -> String {
 
 pub fn execute_session(
     agent: &dyn AgentCli,
-    freeze: &Freeze,
+    model: &str,
+    effort: Option<&str>,
     root: &Path,
     out_dir: &Path,
     plan: SessionPlan,
@@ -634,8 +635,8 @@ pub fn execute_session(
         prompt: plan.prompt.to_string(),
         cwd: plan.cwd.to_path_buf(),
         readable_dirs: vec![plan.staging.to_path_buf()],
-        model: freeze.model.clone(),
-        effort: freeze.effort.clone(),
+        model: model.to_string(),
+        effort: effort.map(str::to_string),
         env: env.clone(),
         remove_env,
     };
@@ -700,6 +701,13 @@ impl Context<'_> {
     }
 
     pub fn session(&self, plan: SessionPlan) -> Result<SessionRun> {
-        execute_session(self.agent, self.freeze, &self.layout.root, &self.raw, plan)
+        execute_session(
+            self.agent,
+            &self.freeze.model,
+            self.freeze.effort.as_deref(),
+            &self.layout.root,
+            &self.raw,
+            plan,
+        )
     }
 }

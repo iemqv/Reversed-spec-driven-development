@@ -215,7 +215,8 @@ fn execute(
     let cwd = request.workdir.clone().unwrap_or_else(|| inputs.clone());
     let run = execute_session(
         agent.adapter.as_ref(),
-        freeze,
+        &freeze.model,
+        freeze.effort.as_deref(),
         &layout.root,
         dir,
         SessionPlan {

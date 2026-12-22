@@ -7,6 +7,7 @@ mod freeze;
 mod import;
 mod llm;
 mod mark;
+mod offline;
 mod reference;
 mod report;
 mod score;
@@ -174,6 +175,67 @@ enum Command {
     },
     #[command(about = "Show the step state of a task and the next command")]
     Status { task_id: String },
+    #[command(
+        about = "Re-run reviewer versions on stored diffs and match their output to reference lists; needs no evaluation root"
+    )]
+    Offline {
+        #[arg(
+            long,
+            help = "Directory with tasks/<id>/task.md and tasks/<id>/rsdd.diff"
+        )]
+        inputs: PathBuf,
+        #[arg(
+            long,
+            help = "Directory with <id>.md reference lists; without it only reviews run"
+        )]
+        reference: Option<PathBuf>,
+        #[arg(long, help = "Output directory, outside the RSDD repository")]
+        out: PathBuf,
+        #[arg(
+            long,
+            help = "RSDD repository (default: the one this engine is built from)"
+        )]
+        rsdd_repo: Option<PathBuf>,
+        #[arg(
+            long,
+            default_value = "rsdd-reviewer-v1",
+            help = "Git ref that holds reviewer v1"
+        )]
+        v1_ref: String,
+        #[arg(
+            long,
+            value_delimiter = ',',
+            default_value = "v1,v2",
+            help = "v1 is read from --v1-ref, any other name from the working tree"
+        )]
+        versions: Vec<String>,
+        #[arg(
+            long,
+            value_delimiter = ',',
+            help = "Task ids (default: all in --inputs)"
+        )]
+        tasks: Vec<String>,
+        #[arg(long, default_value_t = 3)]
+        runs: u32,
+        #[arg(long, default_value_t = 1, help = "Sessions run in parallel")]
+        jobs: usize,
+        #[arg(long, help = "Required for a new output directory")]
+        model: Option<String>,
+        #[arg(long)]
+        effort: Option<String>,
+        #[arg(long, default_value = "claude")]
+        agent: String,
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long, help = "Agent CLI binary (default: the agent's name)")]
+        bin: Option<String>,
+        #[arg(long, help = "Rebuild report.md from finished runs; start no session")]
+        report_only: bool,
+    },
+    #[command(
+        about = "Diagnostic: list open decisions from the task text alone and match them to reference lists; needs no evaluation root"
+    )]
+    OfflineTaskOnly(offline::task_only::Options),
 }
 
 #[derive(Subcommand)]
@@ -234,6 +296,45 @@ fn main() -> ExitCode {
 }
 
 fn execute(cli: Cli) -> Result<()> {
+    if let Command::Offline {
+        inputs,
+        reference,
+        out,
+        rsdd_repo,
+        v1_ref,
+        versions,
+        tasks,
+        runs,
+        jobs,
+        model,
+        effort,
+        agent,
+        provider,
+        bin,
+        report_only,
+    } = cli.command
+    {
+        return offline::run(offline::Options {
+            inputs,
+            reference,
+            out,
+            rsdd_repo,
+            v1_ref,
+            versions,
+            tasks,
+            runs,
+            jobs,
+            model,
+            effort,
+            agent,
+            provider,
+            bin,
+            report_only,
+        });
+    }
+    if let Command::OfflineTaskOnly(options) = cli.command {
+        return offline::task_only::run(options);
+    }
     let Some(root) = cli.root else {
         anyhow::bail!(
             "no evaluation root: pass --root or set {}",
@@ -544,6 +645,9 @@ fn execute(cli: Cli) -> Result<()> {
                 println!("note: {note}");
             }
             println!("next: rsdd-eval match {task_id}");
+        }
+        Command::Offline { .. } | Command::OfflineTaskOnly(_) => {
+            unreachable!("handled before the root is opened")
         }
         Command::Status { task_id } => {
             let manifest = task::Manifest::load(&layout, &task_id)?;

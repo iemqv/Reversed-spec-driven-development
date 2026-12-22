@@ -340,3 +340,320 @@ counts once there.
 **Consequence:** the derived `sealed/key.json` may list a source question
 twice under one blind question, and scoring accepts that. A source question
 under two different blind questions is still an error.
+
+## Reviewer v2, stage 1: the two-layer reviewer
+
+Choices the reviewer v2 task left open. Made by the agent, pending the
+human's review of stage 1.
+
+## 25. How v1 stays recoverable
+
+**Decision:** where the v1 reviewer brief lives once v2 replaces it.
+
+**Answer:** v2 is developed on the branch `reviewer-v2`. v1 stays at commit
+`579f319` on `main`, which the frozen evaluation records, and the local tag
+`rsdd-reviewer-v1` points at that commit. No copy of v1 is kept in the
+working tree.
+
+**Consequence:** `git show rsdd-reviewer-v1:skills/rsdd/agents/reviewer.md`
+gives v1 byte for byte, so its sha256 still matches `freeze.json`. The offline
+check of stage 2 reads v1 the same way. The tag is local until pushed.
+
+## 26. The core statements are part of the output
+
+**Decision:** whether the layer 1 statements stay in the reviewer's head or
+are written out.
+
+**Answer:** written out, in a new last section `## Core of the change`, one
+line per statement with its status: required (with the task's words), open
+and asked, open and noticed, or open and dropped (with the reason).
+
+**Consequence:** the core step can be audited, and a reviewer cannot skip it
+silently. The section comes after `## Noticed, not asked`, so the engine's
+parser and the orchestrator's checks in `SKILL.md` are unaffected; `SKILL.md`
+is not changed. The output is longer. Stage 2 matching does not read this
+section: it counts only questions and "Noticed, not asked", as the task says.
+
+## 27. What a "documented project rule" is
+
+**Decision:** which sources may exempt a decision under the new default rule.
+
+**Answer:** the task itself, or a written rule in the repository: a spec,
+README, contributing guide, or a comment that states the rule. Code that does
+the same thing elsewhere is evidence, not an exemption.
+
+**Consequence:** "follows the existing list or behaviour" no longer drops a
+candidate on its own. The house-pattern exemption is kept but narrowed to how
+code is written (layering, error types, helpers, placement), not what the
+feature does.
+
+## 28. The v1 "expected default" drop rule
+
+**Decision:** what happens to v1's rule that dropped a choice matching the
+default most people would expect, when cheap to change.
+
+**Answer:** removed, and replaced by a rule that the importance test judges
+consequences, not likelihood. A choice is dropped only when a wrong answer
+would be cheap and visible. The test itself is unchanged.
+
+**Consequence:** this follows the task's "a reasonable default is still a
+decision". The task-1 calibration case "email is free at once" is still
+expected to be dropped, by the cheap-and-visible part of the test; this is
+not re-checked.
+
+## 29. Where the "Noticed, not asked" list puts dropped core items
+
+**Decision:** how the 5-line "Noticed, not asked" list is filled now that
+more candidates exist.
+
+**Answer:** the limit stays at 5. Order: survivors that did not fit the
+question limit, then the most important dropped candidates with the reason,
+then obvious bugs.
+
+**Consequence:** the full list of dropped core statements is in
+`## Core of the change`, not in "Noticed, not asked".
+
+## Reviewer v2, stage 2: offline check on stored diffs
+
+Choices the stage 2 task left open. Made by the agent; the model was
+confirmed by the human.
+
+## 30. Where the offline check lives
+
+**Decision:** whether the offline check is a script or part of the engine.
+
+**Answer:** a subcommand, `rsdd-eval offline`, in `engine/src/offline.rs`.
+It reuses the agent adapters, `execute_session`, the reviewer output checks
+and send-back prompt of the rsdd variant, the reference parser, and
+`eval/prompts/match.md` with its parser. It needs no evaluation root and no
+`freeze.json`: the output directory records its own setup in `offline.json`
+(model, effort, agent CLI and version, sha256 of each reviewer brief and of
+the matching prompt) and refuses to continue under another setup.
+`execute_session` now takes the model and effort instead of the whole
+freeze; behaviour of the other commands is unchanged.
+
+**Consequence:** the frozen evaluation and its files are untouched. Results
+of one output directory always come from one setup.
+
+## 31. Model for the offline check
+
+**Decision:** which model and effort the offline reviewer and matcher use.
+
+**Answer:** `claude-opus-5-5`, effort `high`, as in the evaluation
+(confirmed by the human; the evaluation's `freeze.json` is not on this
+machine). The agent CLI version may differ from the evaluation's.
+
+## 32. What the reviewer is told about the missing repository
+
+**Decision:** what replaces `{{REPO_DIR}}` when the repository is absent.
+
+**Answer:** the same sentence for every version: the repository is not on
+this machine; work from the task and the diff only and do not look for it
+elsewhere. The session's file access is limited to its staging directory;
+the output directory, the RSDD repository, the inputs and the reference
+directory are denied. Staging paths are opaque hashes, so no path names the
+reviewer version.
+
+**Consequence:** v1 ran with repository access in the evaluation and runs
+without it here, so offline v1 numbers need not reproduce the evaluation's.
+The comparison of interest is v1 against v2 under the same conditions.
+
+## 33. What the matcher sees
+
+**Decision:** how the reviewer's questions and its "Noticed, not asked"
+lines are given to the matcher.
+
+**Answer:** one numbered list per reviewer run: the questions first, each
+as its whole block (title, Now, Risk, Question, Options), then the noticed
+lines. The matcher is told neither the version nor which entries are
+questions. v2's "Core of the change" section is not given. The matcher is
+the frozen `match.md`, one fresh session per reviewer run; an invalid output
+is retried once in a new session, automatically.
+
+**Consequence:** a question carries more text than a one-line noticed
+entry, so it may match more easily. This favours questions in both versions
+alike. Matches are proposals that no human corrects, unlike in the
+evaluation.
+
+## 34. What is counted
+
+**Decision:** how matches turn into the per-task numbers.
+
+**Answer:** as `rsdd-eval report` counts coverage: an item is raised as a
+question if any question matches it, full or partial; it is only noticed
+if no question matches it but a noticed line does; otherwise it is absent.
+The strict reading uses strict matches only; the lenient reading uses all.
+"Questions off the list" (questions that match no item) is the noise
+measure. Each cell gives the mean over runs and the range.
+
+## 35. Runs
+
+**Decision:** order and parallelism of the 30 reviewer runs.
+
+**Answer:** interleaved (run 1 of every task and version, then run 2, then
+run 3) and run in parallel (`--jobs`). An output that breaks the format is
+sent back once, as `SKILL.md` does. A run that fails is set aside and run
+again on the next invocation; finished runs are kept.
+
+## Reviewer v2.1: changes made after seeing the reference lists
+
+## 36. Tasks 1–5 are now a tuning set
+
+**Decision:** what the five evaluation tasks are after stage 2.
+
+**Answer:** a tuning set. The stage 2 results were analysed item by item
+against the human's reference lists, and the changes in decision 37 were
+made after that analysis. Any later result on tasks 1–5, offline or not,
+shows only whether the reviewer does what the changes intended. It is not
+evidence that RSDD works, and it must not be reported as such. Evidence has
+to come from tasks the reviewer was not tuned on.
+
+**Consequence:** reports on tasks 1–5 must say that they are tuning data. No
+text from the reference lists or the private tasks is copied into this
+repository; the item-level analysis stays outside it.
+
+## 37. Reviewer v2.1
+
+**Decision:** what changed in `skills/rsdd/agents/reviewer.md` after the
+stage 2 analysis.
+
+**Answer:** four changes, all made after seeing the reference lists (decision
+36):
+
+- **Cost principle.** The importance test judges cost by consequences, not
+  by the likelihood of the chosen option or the size of the code change:
+  "expensive to fix" includes undoing what the wrong choice has already done
+  when the human notices it, and "easy to miss" means not noticed in normal
+  use without looking for it.
+- **Question limit.** At most 5, not a target. Core decisions that pass the
+  test fill it; a peripheral decision becomes a question only for a data
+  loss, corruption, security or privacy risk; other peripheral survivors go
+  to "Noticed, not asked". This replaces the v2 rule that filled the limit
+  with any survivor.
+- **Documentation is periphery.** Documentation, help text, changelogs and
+  message wording are peripheral unless the task is about them.
+- **Decision, not mechanic.** A new section, worded by the human: ask about
+  the choice in the diff that made a mechanic necessary, merge questions that
+  come from one choice, and go no higher than choices the diff makes (no
+  general architecture or process questions). The method gains a step for it.
+
+The question format, the 5-question cap, clean context and the rest of v2
+are unchanged. The neutral example is unchanged; no example from the
+evaluation tasks was added.
+
+**Consequence:** the brief stage 2 ran as v2 (sha256 `04a07bf896f7…`) was
+never committed. Its text is recoverable from the rendered prompts in the
+stage 2 output directory, where only the placeholders are substituted. v1
+stays at the tag `rsdd-reviewer-v1`. The next offline run needs a new output
+directory and waits for the human's marks and threshold (decision 38).
+
+## 38. Marking the stage 2 questions with no strict match
+
+**Decision:** how the questions with no strict reference match (the "noise"
+measure) are judged before the next run.
+
+**Answer:** the human marks them. All such questions of v1 and v2 from stage 2
+(55) are merged where they ask the same decision (24 entries), shuffled
+within each task, shown without the version, and given in Russian with one
+group's options. The human marks each as useful, useless, or asking next to
+the needed decision. The key from entries to source questions is a separate
+file. Both files stay outside the repository.
+
+**Consequence:** a merged entry's mark applies to all its source questions,
+in both versions. The wording and options of a merged entry come from one of
+its sources, translated where needed, so the human judges the decision, not
+the exact wording each version used. No offline run starts until the marks
+are back and the human confirms the pass threshold.
+
+## 39. Pass threshold for reviewer v2.1 (confirmed by the human)
+
+**Decision:** when the offline run of v2.1 counts as a pass.
+
+**Answer:** v2.1 runs alone, under the stage 2 conditions (task text and diff
+only, 3 runs per task, `claude-opus-5-5`, effort `high`), in a new output
+directory, and is compared with the stage 2 numbers of v1 and v2. Totals are
+summed over the five tasks; "mean" is over the 3 runs.
+
+1. Reference items raised as questions, strict reading: mean at least 6.5 of
+   16, and at least 6 in every run.
+2. Useless questions: at most 5 per run, by the human's blind marks.
+3. "Next to the needed decision" questions: reported only, expected below
+   v2's 2.3; not a pass condition.
+4. Questions matching the reference strictly plus questions marked useful
+   outside it: if this is below v2's 10.0 per run, the threshold is not
+   counted as passed automatically. The useful questions v2 asked and v2.1
+   did not are shown to the human, who decides.
+
+Pass means 1 and 2 hold and 4 does not block.
+
+**How marks are obtained:** a mark from the stage 2 marking carries over only
+when a new question asks about the same decision; every doubtful case goes to
+the human with the new questions, blind. A table of carried-over marks is
+kept with the results. The human marks before seeing any totals or the
+comparison with this threshold. `reviewer.md` is not changed after the run
+until the human decides.
+
+**Consequence:** the decision depends on the human's marks, not on the
+matcher alone. All of this is tuning on tasks 1–5 (decision 36).
+
+## 40. Reviewer v2.1 did not pass; v2 is back in the working tree
+
+**Decision:** what follows from the v2.1 run under the threshold of
+decision 39.
+
+**Answer:** v2.1 did not pass. Reference items raised strictly: mean 6.0
+(6 in every run) against the required 6.5. Useless questions: 3.3 per run,
+within the limit of 5. Strict matches plus useful questions: 7.3 against
+v2's 10.0. The threshold was not changed after the run. `reviewer.md` is
+restored to v2 (sha256 `04a07bf896f7…`), on the coordinator's
+recommendation; the human let the work go on with it and has not yet
+confirmed it as the final choice.
+
+**Consequence:** decision 37 describes a version that is no longer in the
+tree. Its text (sha256 `27fd3fffea41…`) is kept outside the repository. The
+share of useful questions is about 60% in v1, v2 and v2.1 alike: the prompt
+changes moved the number of questions more than their precision.
+
+## 41. Diagnostic: open decisions from the task text alone
+
+**Decision:** how to test whether the reviewer misses decisions because the
+diff gives it the author's framing.
+
+**Answer:** a fresh agent sees only the task text and lists up to 10 open
+decisions, most important first. Five tasks, 3 runs each,
+`claude-opus-5-5`, effort `high`, matched with the unchanged `match.md`. The
+prompt is written by an agent that has not seen the reference lists or the
+earlier results.
+
+**Pass threshold, set before the run:** of the 9 reference items that no
+reviewer version raised as a question under the strict reading, at least 3
+are found strictly in at least 2 of 3 runs. By the same measure, counting
+questions and "Noticed, not asked" lines together, v1, v2 and v2.1 each
+score 0 of 9, with 7 to 8 entries per task.
+
+**Consequence:** if it passes, a second pass that checks how the code settled
+such decisions is worth designing. If not, the idea is dropped and v2 goes on
+to fresh data. Passing says that the items can be seen from the task text,
+not that the longer list is precise. This is still tuning data (decision 36).
+
+## 42. Result of the task-only diagnostic
+
+**Decision:** what the run under the threshold of decision 41 showed.
+
+**Answer:** passed. 4 of the 9 items were found strictly in at least 2 of 3
+runs (3 required). Because some of these matches were partial, a separate
+agent judged again, blind to the source and to the first reading, every
+question the matcher had paired with the 9 items, from this run and from v1,
+v2 and v2.1 (84 pairs). By that check the same 4 items hold, each in 3 of 3
+runs; v1, v2 and v2.1 still have none in 2 or more runs. Over all 16 items the
+matcher's strict mean is 10.0, or 8.0 counting only the first 5 entries of
+each list, against 5.3 for v2's questions.
+
+**Consequence:** these decisions can be seen from the task text and the
+reviewers did not ask about them. The run does not show that the diff is the
+cause: the prompt and the length limit differ too. The list is long (about 38
+entries over the five tasks, 28 matching no item strictly), and the usefulness
+of those entries has not been marked. The command is
+`rsdd-eval offline-task-only`, with the prompt
+`eval/prompts/open-decisions.md`. Because `freeze` covers `eval/prompts/`, an
+evaluation root frozen earlier must be continued from its own commit.

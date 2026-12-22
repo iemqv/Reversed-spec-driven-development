@@ -68,6 +68,10 @@ elif first.startswith("# silent"):
     role = "silent"
 elif first.startswith("Your review breaks"):
     role = "resume"
+elif first.startswith("# open decisions"):
+    role = "open-decisions"
+elif first.startswith("Your list breaks"):
+    role = "open-decisions-resume"
 else:
     role = "control"
 
@@ -137,6 +141,10 @@ elif role == "reviewer":
     text = response("reviewer.md", DEFAULT_REVIEW)
 elif role == "resume":
     text = response("resume.md", DEFAULT_REVIEW)
+elif role == "open-decisions":
+    text = response("open-decisions.md", "")
+elif role == "open-decisions-resume":
+    text = response("open-decisions-resume.md", "")
 elif role == "extract":
     text = response("extract.md", '{"questions": []}')
 elif role == "normalize":

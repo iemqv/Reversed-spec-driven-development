@@ -182,7 +182,7 @@ fn review(ctx: &Context) -> Result<Outcome> {
     Ok(outcome)
 }
 
-fn resume_prompt(violations: &[String]) -> String {
+pub fn resume_prompt(violations: &[String]) -> String {
     let mut text = String::from("Your review breaks the output rules of your brief:\n\n");
     for violation in violations {
         text.push_str(&format!("- {violation}\n"));
