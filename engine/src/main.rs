@@ -1,5 +1,6 @@
 mod agent;
 mod analysis;
+mod bench;
 mod blind;
 mod collect;
 mod config;
@@ -235,7 +236,15 @@ enum Command {
     #[command(
         about = "Diagnostic: list open decisions from the task text alone and match them to reference lists; needs no evaluation root"
     )]
-    OfflineTaskOnly(offline::task_only::Options),
+    OfflineTaskOnly(offline::RunArgs),
+    #[command(
+        about = "Run the second-pass reviewer on stored diffs and finished offline-task-only lists, and match its output to reference lists; needs no evaluation root"
+    )]
+    OfflineTwoPass(offline::two_pass::Args),
+    #[command(
+        about = "Run the variants on a synthetic benchmark with a simulated owner and score them with hidden tests; needs no evaluation root"
+    )]
+    Bench(bench::Args),
 }
 
 #[derive(Subcommand)]
@@ -334,6 +343,12 @@ fn execute(cli: Cli) -> Result<()> {
     }
     if let Command::OfflineTaskOnly(options) = cli.command {
         return offline::task_only::run(options);
+    }
+    if let Command::OfflineTwoPass(args) = cli.command {
+        return offline::two_pass::run(args);
+    }
+    if let Command::Bench(args) = cli.command {
+        return bench::run(args);
     }
     let Some(root) = cli.root else {
         anyhow::bail!(
@@ -646,7 +661,10 @@ fn execute(cli: Cli) -> Result<()> {
             }
             println!("next: rsdd-eval match {task_id}");
         }
-        Command::Offline { .. } | Command::OfflineTaskOnly(_) => {
+        Command::Offline { .. }
+        | Command::OfflineTaskOnly(_)
+        | Command::OfflineTwoPass(_)
+        | Command::Bench(_) => {
             unreachable!("handled before the root is opened")
         }
         Command::Status { task_id } => {

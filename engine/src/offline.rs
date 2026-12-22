@@ -9,6 +9,7 @@
 //! `freeze.json`: the output directory records its own setup.
 
 pub mod task_only;
+pub mod two_pass;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
@@ -46,6 +47,8 @@ const MATCH_TRIES: u32 = 2;
 /// goes to every version.
 pub const NO_REPO: &str = "not available: the repository is not on this machine. Work from the task and the diff only, and do not look for the repository elsewhere";
 
+const INTRO: &str = "# Offline check: reviewer versions on stored diffs\n\n**Tasks 1–5 are now tuning data.** An improvement here shows that the reviewer change does what it was meant to do. It does not show that RSDD works.\n\n**The reviewer had no access to the rest of the code.** Each run saw only the task text and the stored diff; the repository at the base commit was not available. In the evaluation, the reviewer could open the repository.\n\n";
+
 pub struct Options {
     pub inputs: PathBuf,
     pub reference: Option<PathBuf>,
@@ -62,6 +65,73 @@ pub struct Options {
     pub provider: Option<String>,
     pub bin: Option<String>,
     pub report_only: bool,
+}
+
+// Options of the commands that run one fixed brief. Not a doc comment: clap
+// would show it as help.
+#[derive(clap::Args)]
+pub struct RunArgs {
+    #[arg(
+        long,
+        help = "Directory with tasks/<id>/ and the stored inputs of each task"
+    )]
+    inputs: PathBuf,
+    #[arg(
+        long,
+        help = "Directory with <id>.md reference lists; without it nothing is matched"
+    )]
+    reference: Option<PathBuf>,
+    #[arg(long, help = "Output directory, outside the RSDD repository")]
+    out: PathBuf,
+    #[arg(
+        long,
+        help = "RSDD repository (default: the one this engine is built from)"
+    )]
+    rsdd_repo: Option<PathBuf>,
+    #[arg(
+        long,
+        value_delimiter = ',',
+        help = "Task ids (default: all in --inputs)"
+    )]
+    tasks: Vec<String>,
+    #[arg(long, default_value_t = 3)]
+    runs: u32,
+    #[arg(long, default_value_t = 1, help = "Sessions run in parallel")]
+    jobs: usize,
+    #[arg(long, help = "Required for a new output directory")]
+    model: Option<String>,
+    #[arg(long)]
+    effort: Option<String>,
+    #[arg(long, default_value = "claude")]
+    agent: String,
+    #[arg(long)]
+    provider: Option<String>,
+    #[arg(long, help = "Agent CLI binary (default: the agent's name)")]
+    bin: Option<String>,
+    #[arg(long, help = "Rebuild report.md from finished runs; start no session")]
+    report_only: bool,
+}
+
+impl RunArgs {
+    fn into_options(self, version: &str) -> Options {
+        Options {
+            inputs: self.inputs,
+            reference: self.reference,
+            out: self.out,
+            rsdd_repo: self.rsdd_repo,
+            v1_ref: String::new(),
+            versions: vec![version.to_string()],
+            tasks: self.tasks,
+            runs: self.runs,
+            jobs: self.jobs,
+            model: self.model,
+            effort: self.effort,
+            agent: self.agent,
+            provider: self.provider,
+            bin: self.bin,
+            report_only: self.report_only,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -84,6 +154,9 @@ struct Setup {
     briefs: BTreeMap<String, Brief>,
     match_prompt_sha256: String,
     repository_access: bool,
+    /// Only for `offline-two-pass`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lists: Option<two_pass::Lists>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,12 +206,12 @@ struct Opened {
     layout: Layout,
     inputs: PathBuf,
     reference: Option<PathBuf>,
-    rsdd_repo: PathBuf,
     tasks: Vec<String>,
     briefs: BTreeMap<String, String>,
     match_template: String,
     settings: AgentSettings,
     setup: Setup,
+    deny: Vec<PathBuf>,
 }
 
 pub fn run(opts: Options) -> Result<()> {
@@ -146,7 +219,7 @@ pub fn run(opts: Options) -> Result<()> {
         load_brief(repo, version, &opts.v1_ref)
     })?;
     if !opts.report_only {
-        run_units(&opened, &opts, process)?;
+        run_units(&opened, &opts, |env, unit| process(env, unit, None))?;
     }
     let report = build_report(
         &opened.layout.root,
@@ -155,6 +228,11 @@ pub fn run(opts: Options) -> Result<()> {
         &opts.versions,
         opts.runs,
         opened.reference.as_deref(),
+        &Wording {
+            intro: INTRO,
+            setup_notes: Vec::new(),
+            lenient_items: false,
+        },
     )?;
     write_report(&opened.layout.root, &report)
 }
@@ -274,21 +352,24 @@ fn open(
             briefs: brief_records.clone(),
             match_prompt_sha256: sha256_bytes(match_template.as_bytes()),
             repository_access: false,
+            lists: None,
         };
         write_json(&setup_path, &setup)?;
         setup
     };
 
+    let mut deny = vec![layout.root.clone(), rsdd_repo.clone(), inputs.clone()];
+    deny.extend(reference.clone());
     Ok(Opened {
         layout,
         inputs,
         reference,
-        rsdd_repo,
         tasks,
         briefs,
         match_template,
         settings,
         setup,
+        deny,
     })
 }
 
@@ -297,12 +378,6 @@ fn run_units(
     opts: &Options,
     process: impl Fn(&Env, &Unit) -> Result<String> + Sync,
 ) -> Result<()> {
-    let mut deny = vec![
-        opened.layout.root.clone(),
-        opened.rsdd_repo.clone(),
-        opened.inputs.clone(),
-    ];
-    deny.extend(opened.reference.clone());
     let env = Env {
         layout: &opened.layout,
         agent: &opts.agent,
@@ -312,7 +387,7 @@ fn run_units(
         match_template: &opened.match_template,
         inputs: &opened.inputs,
         reference: opened.reference.as_deref(),
-        deny,
+        deny: opened.deny.clone(),
     };
     // Runs are interleaved (run 1 of every task and version, then run 2,
     // ...) so that drift over time does not fall on one version.
@@ -471,7 +546,8 @@ fn run_dir(root: &Path, unit: &Unit) -> PathBuf {
         .join(format!("{:02}", unit.run))
 }
 
-fn process(env: &Env, unit: &Unit) -> Result<String> {
+/// `list` is the rendered first-pass list, for `offline-two-pass` only.
+fn process(env: &Env, unit: &Unit, list: Option<&str>) -> Result<String> {
     let dir = run_dir(&env.layout.root, unit);
     let mut notes = Vec::new();
     let review = keep_or_run(
@@ -480,7 +556,7 @@ fn process(env: &Env, unit: &Unit) -> Result<String> {
         "review",
         &mut notes,
         |r: &Review| r.state == "done",
-        || run_review(env, unit, &dir),
+        || run_review(env, unit, &dir, list),
     )?;
     notes.push(format!(
         "review {}: {} questions, {} noticed{}",
@@ -516,7 +592,7 @@ fn process(env: &Env, unit: &Unit) -> Result<String> {
 
 /// Keeps a finished run; a failed or interrupted one is set aside, never
 /// overwritten, and runs again.
-fn keep_or_run<T: serde::de::DeserializeOwned>(
+pub fn keep_or_run<T: serde::de::DeserializeOwned>(
     dir: &Path,
     file: &str,
     what: &str,
@@ -570,7 +646,7 @@ fn staging(env: &Env, unit: &Unit, role: &str) -> Result<PathBuf> {
     fresh_staging(&env.layout.staging("offline", id, role))
 }
 
-fn run_review(env: &Env, unit: &Unit, dir: &Path) -> Result<Review> {
+fn run_review(env: &Env, unit: &Unit, dir: &Path, list: Option<&str>) -> Result<Review> {
     fs::create_dir_all(dir)?;
     let staging = staging(env, unit, REVIEWER)?;
     let source = env.inputs.join("tasks").join(&unit.task);
@@ -578,21 +654,34 @@ fn run_review(env: &Env, unit: &Unit, dir: &Path) -> Result<Review> {
     let diff_file = staging.join("diff.patch");
     fs::copy(source.join(TASK_TEXT), &task_file)?;
     fs::copy(source.join(STORED_DIFF), &diff_file)?;
-    let prompt = render(
-        &env.briefs[&unit.version],
-        &[
-            ("TASK_FILE", &path_text(&task_file)),
-            ("DIFF_FILE", &path_text(&diff_file)),
-            ("REPO_DIR", NO_REPO),
-        ],
-    )?;
+    let task_path = path_text(&task_file);
+    let diff_path = path_text(&diff_file);
+    let list_path = path_text(&staging.join(two_pass::LIST_FILE));
+    let mut values = vec![
+        ("TASK_FILE", task_path.as_str()),
+        ("DIFF_FILE", diff_path.as_str()),
+    ];
+    if let Some(list) = list {
+        fs::write(&list_path, list)?;
+        values.push(("DECISIONS_FILE", list_path.as_str()));
+        values.push(("REPO_DIR", two_pass::NO_REPO));
+    } else {
+        values.push(("REPO_DIR", NO_REPO));
+    }
+    let prompt = render(&env.briefs[&unit.version], &values)?;
     let checked = checked_session(
         env,
         dir,
         &staging,
         REVIEWER,
         &prompt,
-        review_violations,
+        |text| {
+            let mut found = review_violations(text);
+            if let Some(list) = list {
+                found.extend(two_pass::accounting_violations(text, list));
+            }
+            found
+        },
         resume_prompt,
     )?;
     let (questions, noticed) = split_review(&checked.final_text);
@@ -701,12 +790,17 @@ pub fn split_review(text: &str) -> (Vec<String>, Vec<String>) {
         .into_iter()
         .map(|b| b.text.trim().to_string())
         .collect();
-    let mut noticed: Vec<String> = Vec::new();
+    (questions, section_lines(text, NOTICED_HEADING))
+}
+
+/// The bullets of a `##` section, each with its continuation lines.
+fn section_lines(text: &str, heading: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
     let mut inside = false;
     for line in text.lines() {
         let trimmed = line.trim_end();
         if trimmed.starts_with("## ") || trimmed == "##" {
-            inside = trimmed == NOTICED_HEADING;
+            inside = trimmed == heading;
             continue;
         }
         if !inside || trimmed.trim().is_empty() || trimmed.trim().chars().all(|c| c == '`') {
@@ -716,13 +810,13 @@ pub fn split_review(text: &str) -> (Vec<String>, Vec<String>) {
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("* "))
         {
-            noticed.push(rest.trim().to_string());
-        } else if let Some(last) = noticed.last_mut() {
+            found.push(rest.trim().to_string());
+        } else if let Some(last) = found.last_mut() {
             last.push(' ');
             last.push_str(trimmed.trim());
         }
     }
-    (questions, noticed)
+    found
 }
 
 fn run_match(
@@ -934,6 +1028,14 @@ fn list(values: &[usize]) -> String {
 
 type Scores = BTreeMap<(String, String), Vec<RunScore>>;
 
+/// What differs between the reports of `offline` and `offline-two-pass`.
+struct Wording<'a> {
+    intro: &'a str,
+    setup_notes: Vec<String>,
+    /// Also give the lenient reading in the tables per item.
+    lenient_items: bool,
+}
+
 fn build_report(
     root: &Path,
     setup: &Setup,
@@ -941,6 +1043,7 @@ fn build_report(
     versions: &[String],
     runs: u32,
     reference: Option<&Path>,
+    wording: &Wording,
 ) -> Result<(String, Value)> {
     let mut scores: Scores = BTreeMap::new();
     let mut missing = Vec::new();
@@ -990,9 +1093,7 @@ fn build_report(
     }
 
     let mut out = String::new();
-    out.push_str("# Offline check: reviewer versions on stored diffs\n\n");
-    out.push_str("**Tasks 1–5 are now tuning data.** An improvement here shows that the reviewer change does what it was meant to do. It does not show that RSDD works.\n\n");
-    out.push_str("**The reviewer had no access to the rest of the code.** Each run saw only the task text and the stored diff; the repository at the base commit was not available. In the evaluation, the reviewer could open the repository.\n\n");
+    out.push_str(wording.intro);
     let _ = writeln!(out, "## Setup\n");
     let _ = writeln!(
         out,
@@ -1012,6 +1113,9 @@ fn build_report(
             brief.source,
             &brief.sha256[..12]
         );
+    }
+    for note in &wording.setup_notes {
+        let _ = writeln!(out, "- {note}");
     }
     let _ = writeln!(
         out,
@@ -1131,28 +1235,44 @@ fn build_report(
         if let Some(items) = items_of.get(task) {
             let _ = writeln!(
                 out,
-                "\nPer item, strict reading: in how many runs the item was raised as a question (Q) or only noticed (N).\n"
+                "\nPer item{}: in how many runs the item was raised as a question (Q) or only noticed (N).\n",
+                if wording.lenient_items {
+                    ""
+                } else {
+                    ", strict reading"
+                }
             );
             let mut header = String::from("| Item |");
             let mut rule = String::from("| --- |");
             for version in versions {
-                let _ = write!(header, " {version} |");
-                rule.push_str(" --- |");
+                if wording.lenient_items {
+                    let _ = write!(header, " {version}, strict | {version}, lenient |");
+                    rule.push_str(" --- | --- |");
+                } else {
+                    let _ = write!(header, " {version} |");
+                    rule.push_str(" --- |");
+                }
             }
             let _ = writeln!(out, "{header}\n{rule}");
             for item in items {
                 let mut row = format!("| {}. {} |", item.item, item.text.replace('|', "\\|"));
                 for version in versions {
                     let s = &scores[&(task.clone(), version.clone())];
-                    let q = s
-                        .iter()
-                        .filter(|r| r.raised_strict.contains(&item.item))
-                        .count();
-                    let n = s
-                        .iter()
-                        .filter(|r| r.noticed_only_strict.contains(&item.item))
-                        .count();
-                    let _ = write!(row, " Q {q}/{} · N {n}/{} |", s.len(), s.len());
+                    let mut cell =
+                        |raised: &dyn Fn(&RunScore) -> bool,
+                         noticed: &dyn Fn(&RunScore) -> bool| {
+                            let q = s.iter().filter(|r| raised(r)).count();
+                            let n = s.iter().filter(|r| noticed(r)).count();
+                            let _ = write!(row, " Q {q}/{} · N {n}/{} |", s.len(), s.len());
+                        };
+                    cell(&|r| r.raised_strict.contains(&item.item), &|r| {
+                        r.noticed_only_strict.contains(&item.item)
+                    });
+                    if wording.lenient_items {
+                        cell(&|r| r.raised_lenient.contains(&item.item), &|r| {
+                            r.noticed_only_lenient.contains(&item.item)
+                        });
+                    }
                 }
                 let _ = writeln!(out, "{row}");
             }

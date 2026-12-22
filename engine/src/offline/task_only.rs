@@ -8,14 +8,14 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{
-    Env, MATCH_FILE, MATCH_TRIES, MatchResult, Setup, TASK_TEXT, Unit, checked_session,
+    Env, MATCH_FILE, MATCH_TRIES, MatchResult, RunArgs, Setup, TASK_TEXT, Unit, checked_session,
     from_working_tree, keep_or_run, list, open, pair, run_dir, run_match, run_units, spread,
     staging, write_report,
 };
@@ -27,87 +27,28 @@ use crate::util::{read_json, sha256_bytes, write_json};
 use crate::variant::{brief_body, path_text, render};
 
 pub const PROMPT: &str = "eval/prompts/open-decisions.md";
-const VERSION: &str = "task-only";
+pub(super) const VERSION: &str = "task-only";
 const ROLE: &str = "open-decisions";
-const DECISIONS_FILE: &str = "decisions.json";
+pub(super) const DECISIONS_FILE: &str = "decisions.json";
 const MAX_ENTRIES: usize = 10;
 /// The reviewer may ask this many questions, so the report also counts what
 /// the first entries alone raise.
 const REVIEWER_LIMIT: usize = 5;
 
-#[derive(clap::Args)]
-pub struct Options {
-    #[arg(
-        long,
-        help = "Directory with tasks/<id>/task.md; stored diffs are ignored"
-    )]
-    inputs: PathBuf,
-    #[arg(
-        long,
-        help = "Directory with <id>.md reference lists; without it nothing is matched"
-    )]
-    reference: Option<PathBuf>,
-    #[arg(long, help = "Output directory, outside the RSDD repository")]
-    out: PathBuf,
-    #[arg(
-        long,
-        help = "RSDD repository (default: the one this engine is built from)"
-    )]
-    rsdd_repo: Option<PathBuf>,
-    #[arg(
-        long,
-        value_delimiter = ',',
-        help = "Task ids (default: all in --inputs)"
-    )]
-    tasks: Vec<String>,
-    #[arg(long, default_value_t = 3)]
-    runs: u32,
-    #[arg(long, default_value_t = 1, help = "Sessions run in parallel")]
-    jobs: usize,
-    #[arg(long, help = "Required for a new output directory")]
-    model: Option<String>,
-    #[arg(long)]
-    effort: Option<String>,
-    #[arg(long, default_value = "claude")]
-    agent: String,
-    #[arg(long)]
-    provider: Option<String>,
-    #[arg(long, help = "Agent CLI binary (default: the agent's name)")]
-    bin: Option<String>,
-    #[arg(long, help = "Rebuild report.md from finished runs; start no session")]
-    report_only: bool,
-}
-
 /// One run's entries, most important first.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct Decisions {
+pub(super) struct Decisions {
     task: String,
     run: u32,
-    task_sha256: String,
-    state: String,
+    pub(super) task_sha256: String,
+    pub(super) state: String,
     violations: Vec<String>,
-    entries: Vec<String>,
+    pub(super) entries: Vec<String>,
     sessions: Vec<Value>,
 }
 
-pub fn run(options: Options) -> Result<()> {
-    let opts = super::Options {
-        inputs: options.inputs,
-        reference: options.reference,
-        out: options.out,
-        rsdd_repo: options.rsdd_repo,
-        v1_ref: String::new(),
-        versions: vec![VERSION.to_string()],
-        tasks: options.tasks,
-        runs: options.runs,
-        jobs: options.jobs,
-        model: options.model,
-        effort: options.effort,
-        agent: options.agent,
-        provider: options.provider,
-        bin: options.bin,
-        report_only: options.report_only,
-    };
+pub fn run(args: RunArgs) -> Result<()> {
+    let opts = args.into_options(VERSION);
     let opened = open(&opts, &[TASK_TEXT], |repo, _| {
         from_working_tree(repo, PROMPT)
     })?;

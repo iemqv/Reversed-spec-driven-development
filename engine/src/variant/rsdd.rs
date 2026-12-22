@@ -17,7 +17,7 @@ pub const REVIEWER_BRIEF: &str = "skills/rsdd/agents/reviewer.md";
 pub const DIFF_FILE: &str = "rsdd.diff";
 pub const PENDING_COMMENTS: &str = "comments";
 pub const MAX_QUESTIONS: usize = 5;
-const NO_PROTECTED_FILES: &str = "none";
+pub const NO_PROTECTED_FILES: &str = "none";
 
 pub fn run(ctx: &Context) -> Result<Outcome> {
     let staging = ctx.staging(CODER)?;

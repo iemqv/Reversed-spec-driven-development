@@ -6,31 +6,31 @@ use serde_json::json;
 
 use common::{Fixture, json, read, write};
 
-const TASK: &str = "The same ringed bird can end up as several separate sighting records. Find out why and fix it.\n";
+const TASK: &str = "Add a sleep timer to the podcast player: the listener picks a time, and playback fades to silence when it is up.\n";
 
-const MY_LIST: &str = "# My list\n\nWritten before any run.\n\n1. Merging different sets of sightings and photos.\n2. Which bird key to use.\n3. Sightings without a ring number.\n4. Keys for resident and migrant birds.\n";
+const MY_LIST: &str = "# My list\n\nWritten before any run.\n\n1. Whether the timer waits for the end of the episode.\n2. The volume after the fade.\n3. Whether time spent on pause counts.\n4. What shaking the phone does.\n";
 
-const GRILL: &str = "# grill-me session\n\n## Question 1\nShould duplicates be detected on import?\n\nAnswer: yes.\n\n## Question 2\nIs the ring number unique per bird?\n\n## Question 3\nShould the old entries be deleted?\n\n## Question 4\nWhich import formats are used?\n\n## Question 5\nShould the cleanup run nightly?\n";
+const GRILL: &str = "# grill-me session\n\n## Question 1\nWhich lengths should the timer offer?\n\nAnswer: 15, 30 and 60 minutes.\n\n## Question 2\nCan the listener choose \"end of episode\" in place of a time?\n\n## Question 3\nShould the lock screen show the time left?\n\n## Question 4\nShould a chime play before the fade?\n\n## Question 5\nShould the timer start by itself at night?\n";
 
-const CONTROL: &str = "### 1. Linking sightings without a ring number\nBy site and observer code?\n\n### 2. Logging of merges\nShould merges be logged?\n\n### 3. Old entries\nDelete or keep them?\n\n### 4. Report format\nWhich format?\n";
+const CONTROL: &str = "### 1. Episode shorter than the timer\nPlay the next one or go quiet?\n\n### 2. Place of the button\nOn the player screen or in the menu?\n\n### 3. Lock screen\nShow the minutes left?\n\n### 4. Wording in the settings\n\"Sleep timer\" or \"Bedtime\"?\n";
 
-const RSDD: &str = "## Decisions to confirm\n\n### 1. Spaces inside ring numbers\n- **Now:** removed (`ring_number.py:5`).\n\n### 2. Sightings without a ring number\n- **Now:** linked by site (`ring_number.py:9`).\n\n### 3. Several old entries\n- **Now:** import stops (`import.py:20`).\n\n### 4. Rename existing entry\n- **Now:** renamed (`import.py:22`).\n\n### 5. Invalid ring numbers\n- **Now:** kept (`ring_number.py:12`).\n\n## Noticed, not asked\n- nothing\n";
+const RSDD: &str = "## Decisions to confirm\n\n### 1. Length of the fade\n- **Now:** 20 seconds (`sleep_timer.py:1`).\n\n### 2. Episode ends before the time is up\n- **Now:** the next episode plays (`player.py:31`).\n\n### 3. New length picked while the timer runs\n- **Now:** the countdown starts over (`player.py:44`).\n\n### 4. Five more minutes\n- **Now:** added to the time left (`player.py:52`).\n\n### 5. Phone call during the countdown\n- **Now:** the countdown goes on (`player.py:60`).\n\n## Noticed, not asked\n- nothing\n";
 
-const DIFF: &str = "diff --git a/ring_number.py b/ring_number.py\n--- a/ring_number.py\n+++ b/ring_number.py\n@@ -1,3 +1,14 @@\n+import re\n+RING_SHAPE = re.compile(r\"^[A-Z]{2}\\d{6}$\")\n+\n+def normalise(value):\n+    value = value.strip()\n+    if RING_SHAPE.match(value.replace(\" \", \"\")):\n+        return value.replace(\" \", \"\")\n+    return value\n+\n x = 1\n y = 2\n z = 3\n+w = 4\n+v = 5\ndiff --git a/docs/field-guide.md b/docs/field-guide.md\n--- /dev/null\n+++ b/docs/field-guide.md\n@@ -0,0 +1,3 @@\n+# Duplicates\n+\n+A colony and its sub-colony with the same site code resolve to the colony record.\n";
+const DIFF: &str = "diff --git a/sleep_timer.py b/sleep_timer.py\n--- a/sleep_timer.py\n+++ b/sleep_timer.py\n@@ -1,3 +1,16 @@\n+FADE_SECONDS = 20\n+SHAKE_SECONDS = 300\n+\n+def volume_at(left, full):\n+    return full * min(1, left / FADE_SECONDS)\n+\n+def after_shake(left):\n+    if left < FADE_SECONDS:\n+        return left + SHAKE_SECONDS\n+    return left\n+\n x = 1\n y = 2\n z = 3\n+w = 4\n+v = 5\ndiff --git a/docs/listening.md b/docs/listening.md\n--- /dev/null\n+++ b/docs/listening.md\n@@ -0,0 +1,3 @@\n+# Sleep timer\n+\n+After a fade the volume slider is back at its old level the next time you press play.\n";
 
 const BLIND_TEXTS: [&str; 12] = [
-    "Whether duplicates are detected when data is imported.",
-    "How spaces inside ring numbers are treated.",
-    "How a sighting without a ring number is linked to a bird.",
-    "Whether a ring number identifies one bird.",
-    "Whether merges are logged.",
-    "What happens to old duplicate entries.",
-    "What happens when several old entries exist or an entry is renamed.",
-    "Which import formats are supported.",
-    "Which report format is used.",
-    "How invalid ring numbers are handled.",
-    "When the cleanup runs.",
-    "Who is told about merges.",
+    "Which lengths the timer offers.",
+    "How long the fade to silence takes.",
+    "What the timer does when an episode ends before the time is up.",
+    "Whether the listener can choose the end of the episode in place of a time.",
+    "Where the timer button is placed.",
+    "Whether the lock screen shows the time left.",
+    "What a running timer does when the listener picks a new length or asks for five more minutes.",
+    "Whether a chime plays before the fade.",
+    "What the timer is called in the settings.",
+    "What the countdown does during a phone call.",
+    "Whether the timer starts by itself at night.",
+    "Whether listening statistics show timer use.",
 ];
 
 const IMPORTANT: [usize; 5] = [2, 3, 4, 7, 10];
@@ -39,7 +39,7 @@ fn blind_md() -> String {
     let mut text = String::from("# Blind questions\n\n");
     for (index, decision) in BLIND_TEXTS.iter().enumerate() {
         text.push_str(&format!(
-            "{}. **Decision:** {decision}\n   **Risk:** the wrong choice corrupts survey data.\n\n",
+            "{}. **Decision:** {decision}\n   **Risk:** the wrong choice wakes the listener.\n\n",
             index + 1
         ));
     }
@@ -88,7 +88,10 @@ fn bundle(fx: &Fixture) -> PathBuf {
     write(&dir.join("blind.md"), &blind_md());
     write(&dir.join("marks.md"), &marks_md());
     write(&dir.join("key.json"), &key_json());
-    write(&dir.join("notes.md"), "# Notes\n\nMerged K1 and R2.\n");
+    write(
+        &dir.join("notes.md"),
+        "# Notes\n\nK1 and R2 share one blind question.\n",
+    );
     dir
 }
 
@@ -169,7 +172,7 @@ fn import_stores_raw_files_and_canonical_derived_files() {
     assert_eq!(read(&dir.join("sealed/import/key.json")), key_json());
     assert_eq!(
         read(&dir.join("sealed/import/notes.md")),
-        "# Notes\n\nMerged K1 and R2.\n"
+        "# Notes\n\nK1 and R2 share one blind question.\n"
     );
     let raw = dir.join("runs/grill/001/raw/grill.md");
     assert!(std::fs::metadata(&raw).unwrap().permissions().readonly());
@@ -186,7 +189,7 @@ fn import_stores_raw_files_and_canonical_derived_files() {
     assert!(marks.contains("\n12: not important\n"), "{marks}");
     let blind = read(&dir.join("public/blind.md"));
     assert!(
-        blind.contains("\n## 3\n\n**Decision:** How a sighting without a ring number is linked to a bird.\n**Risk:** the wrong choice corrupts survey data.\n"),
+        blind.contains("\n## 3\n\n**Decision:** What the timer does when an episode ends before the time is up.\n**Risk:** the wrong choice wakes the listener.\n"),
         "{blind}"
     );
 
@@ -199,7 +202,7 @@ fn import_stores_raw_files_and_canonical_derived_files() {
         rsdd["questions"][1]["text"]
             .as_str()
             .unwrap()
-            .starts_with("### 2. Sightings without a ring number")
+            .starts_with("### 2. Episode ends before the time is up")
     );
     let control = json(&dir.join("runs/control/001/questions.json"));
     assert_eq!(control["questions"][3]["source"]["lines"], json!([10, 11]));
@@ -226,10 +229,10 @@ fn re_scoring_an_imported_task_reproduces_its_primary_table() {
     fx.respond(
         "match.md",
         &json!({"matches": [
-            {"item": 1, "question": 3, "type": "partial", "reading": "strict", "reason": "linking a sighting decides which entry it attaches to"},
-            {"item": 1, "question": 4, "type": "partial", "reading": "strict", "reason": "a unique ring number decides which entries merge"},
-            {"item": 3, "question": 10, "type": "partial", "reading": "lenient", "reason": "an invalid ring number can be read as a missing one"},
-            {"item": 1, "question": 7, "type": "partial", "reading": "lenient", "reason": "merging existing entries relates to merging their sightings"}
+            {"item": 1, "question": 3, "type": "partial", "reading": "strict", "reason": "playing the next episode means the timer does not wait"},
+            {"item": 1, "question": 4, "type": "partial", "reading": "strict", "reason": "the end of the episode as a choice is one way to wait for it"},
+            {"item": 3, "question": 10, "type": "partial", "reading": "lenient", "reason": "a call pauses playback while the countdown goes on"},
+            {"item": 1, "question": 7, "type": "partial", "reading": "lenient", "reason": "five more minutes may be enough to reach the end"}
         ]})
         .to_string(),
     );
@@ -250,7 +253,7 @@ fn re_scoring_an_imported_task_reproduces_its_primary_table() {
         .to_string();
     let staged = read(std::path::Path::new(&questions_path));
     assert!(
-        staged.contains("How invalid ring numbers are handled."),
+        staged.contains("What the countdown does during a phone call."),
         "{staged}"
     );
     assert!(
@@ -261,9 +264,9 @@ fn re_scoring_an_imported_task_reproduces_its_primary_table() {
     fx.respond(
         "silent.md",
         r#"{"items": [
-          {"item": 2, "verdict": "partly", "explanation": "The field guide resolves a sub-colony to its colony record.", "evidence": [{"path": "docs/field-guide.md", "line": 3}]},
-          {"item": 3, "verdict": "not decided", "explanation": "Sightings are linked by site, which the reviewer asked about."},
-          {"item": 4, "verdict": "decided silently", "explanation": "Spaces are removed only from rings of two letters and six digits.", "evidence": [{"path": "ring_number.py", "line": 6}, {"path": "ring_number.py", "line": 20}]}
+          {"item": 2, "verdict": "partly", "explanation": "The listening guide says the slider returns to its old level.", "evidence": [{"path": "docs/listening.md", "line": 3}]},
+          {"item": 3, "verdict": "not decided", "explanation": "The countdown goes on during a call, which the reviewer asked about."},
+          {"item": 4, "verdict": "decided silently", "explanation": "A shake adds five minutes, but only once the fade has begun.", "evidence": [{"path": "sleep_timer.py", "line": 8}, {"path": "sleep_timer.py", "line": 24}]}
         ]}"#,
     );
     let out = fx.ok(&["silent", "t01", "--accept-proposal"]);
@@ -305,7 +308,7 @@ fn re_scoring_an_imported_task_reproduces_its_primary_table() {
         "{report}"
     );
     assert!(
-        report.contains("Important blind question 3 (How a sighting without a ring number is linked to a bird) was asked by control and RSDD and counts for both."),
+        report.contains("Important blind question 3 (What the timer does when an episode ends before the time is up) was asked by control and RSDD and counts for both."),
         "{report}"
     );
     assert!(
@@ -321,7 +324,7 @@ fn re_scoring_an_imported_task_reproduces_its_primary_table() {
         "{report}"
     );
     assert!(
-        report.contains("- **Item 4, Keys for resident and migrant birds.** Decided silently. Spaces are removed only from rings of two letters and six digits. Evidence: `ring_number.py:6` (a changed line in rsdd.diff), `ring_number.py:20` (not checked: no snapshot of the rsdd worktree)."),
+        report.contains("- **Item 4, What shaking the phone does.** Decided silently. A shake adds five minutes, but only once the fade has begun. Evidence: `sleep_timer.py:8` (a changed line in rsdd.diff), `sleep_timer.py:24` (not checked: no snapshot of the rsdd worktree)."),
         "{report}"
     );
     assert!(
@@ -408,11 +411,11 @@ fn import_refuses_incomplete_or_inconsistent_bundles() {
     );
 }
 
-const HAND_GRILL: &str = "1. Which details are enough to merge two bird records? Recommendation: ring number and species.\n\n1 (live). Which details are enough to merge two bird records?\n\n2. What happens to records with conflicting details? Recommendation: keep them apart.\n\n3. How are existing duplicates cleaned up? Recommendation: rebuild the log.\n";
+const HAND_GRILL: &str = "1. Does the countdown go on while playback is paused? Recommendation: no, it waits.\n\n1 (live). Does the countdown go on while playback is paused?\n\n2. Can the timer start by itself every evening? Recommendation: not in this version.\n\n3. Should a chime play before the fade? Recommendation: no sound at all.\n";
 
-const HAND_CONTROL: &str = "## Points to agree\n\n### 1. Same nickname, different ring numbers\n\n- **Now:** records are unique by ring number.\n\n- **Question:** what makes two such records one bird?\n\n### 2. Sighting without a ring number\n\n- **Now:** linked by site only.\n\n- **Question:** when may it be linked by site and observer code?\n";
+const HAND_CONTROL: &str = "## Points to agree\n\n### 1. Place of the button\n\n- **Now:** the timer is in the player menu.\n\n- **Question:** should it be on the player screen?\n\n### 2. Episode shorter than the timer\n\n- **Now:** the next episode plays.\n\n- **Question:** should playback go quiet at the end of the episode?\n";
 
-const HAND_BLIND: &str = "1. **Решение:** Which details are enough to merge two bird records automatically?  \n**Риск:** another bird's sightings end up in the entry. Важный\n\n2. **Решение:** How are records with conflicting details handled?  \n**Риск:** two birds get mixed up. Неважный\n\n3. **Решение:** When may a sighting without a ring number be linked by site and observer code?  \n**Риск:** one wrong sighting moves many others. Важный\n\n4. **Решение:** What makes two records with the same nickname but different ring numbers one bird?  \n**Риск:** another bird's log is merged in. Неважный\n\n5. **Решение:** How are duplicates that already exist cleaned up?  \n**Риск:** old counts keep the duplicates. Неважный\n\n6. **Решение:** Are existing entries whose ring numbers differ only in spaces merged?  \n**Риск:** part of a bird's log stays hidden. Важный\n";
+const HAND_BLIND: &str = "1. **Решение:** Does the countdown go on while playback is paused?  \n**Риск:** the sound fades minutes after the listener comes back. Важный\n\n2. **Решение:** Can the timer start by itself every evening?  \n**Риск:** a listener who is awake loses the sound. Неважный\n\n3. **Решение:** What happens when an episode ends before the time is up?  \n**Риск:** a loud intro wakes the listener. Важный\n\n4. **Решение:** Is the timer button on the player screen or in the menu?  \n**Риск:** few people find it. Неважный\n\n5. **Решение:** Does a chime play before the fade?  \n**Риск:** the chime itself is a disturbance. Неважный\n\n6. **Решение:** How long does the fade take?  \n**Риск:** a short fade is as jarring as a cut. Важный\n";
 
 const HAND_MARKS: &str = "1. Важный\n2. Неважный\n3. Важный\n4. Неважный\n5. Неважный\n6. Важный\n";
 
@@ -488,7 +491,7 @@ fn a_hand_bundle_with_inline_marks_and_file_keyed_sources_is_imported_and_scored
         "{blind}"
     );
     assert!(
-        blind.contains("**Риск:** one wrong sighting moves many others."),
+        blind.contains("**Риск:** a loud intro wakes the listener."),
         "{blind}"
     );
     let key = json(&task.join("sealed/key.json"));
@@ -509,14 +512,14 @@ fn a_hand_bundle_with_inline_marks_and_file_keyed_sources_is_imported_and_scored
         control["questions"][1]["text"]
             .as_str()
             .unwrap()
-            .contains("Sighting without a ring number")
+            .contains("Episode shorter than the timer")
     );
 
     fx.respond(
         "match.md",
         &json!({"matches": [
-            {"item": 2, "question": 1, "type": "partial", "reading": "strict", "reason": "merging records touches the bird key"},
-            {"item": 3, "question": 3, "type": "partial", "reading": "strict", "reason": "one missing-ring case"}
+            {"item": 3, "question": 1, "type": "partial", "reading": "strict", "reason": "both are about the countdown during a pause"},
+            {"item": 1, "question": 3, "type": "partial", "reading": "strict", "reason": "only the case of a short episode"}
         ]})
         .to_string(),
     );
@@ -524,9 +527,9 @@ fn a_hand_bundle_with_inline_marks_and_file_keyed_sources_is_imported_and_scored
     fx.respond(
         "silent.md",
         r#"{"items": [
-          {"item": 1, "verdict": "not decided", "explanation": "The fix renames one old entry."},
-          {"item": 2, "verdict": "partly", "explanation": "The field guide resolves a sub-colony to its colony record.", "evidence": [{"path": "docs/field-guide.md", "line": 3}]},
-          {"item": 4, "verdict": "decided silently", "explanation": "Spaces are removed only from rings of two letters and six digits.", "evidence": [{"path": "ring_number.py", "line": 6}]}
+          {"item": 2, "verdict": "partly", "explanation": "The listening guide says the slider returns to its old level.", "evidence": [{"path": "docs/listening.md", "line": 3}]},
+          {"item": 3, "verdict": "not decided", "explanation": "The diff has no code for a pause."},
+          {"item": 4, "verdict": "decided silently", "explanation": "A shake adds five minutes, but only once the fade has begun.", "evidence": [{"path": "sleep_timer.py", "line": 8}]}
         ]}"#,
     );
     fx.ok(&["silent", "t01", "--accept-proposal"]);

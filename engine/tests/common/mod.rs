@@ -327,6 +327,21 @@ pub fn write(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
+/// Another test thread that forks while this process has the file open for
+/// writing makes its first execution fail with ETXTBSY. So a child process
+/// writes the executable, and this process never holds it open.
+pub fn write_executable(path: &Path, text: &str) {
+    let source = path.with_extension("source");
+    write(&source, text);
+    let status = Command::new("install")
+        .args(["-m", "755"])
+        .arg(&source)
+        .arg(path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
 pub fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
@@ -392,8 +407,7 @@ impl Fixture {
         git(&repo, &["commit", "-q", "-am", "second"]);
 
         for path in [&fake, &fake_pi] {
-            write(path, FAKE_AGENT);
-            fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+            write_executable(path, FAKE_AGENT);
         }
         fs::create_dir_all(&responses).unwrap();
 

@@ -93,18 +93,18 @@ mod tests {
 
     #[test]
     fn numbered_items_take_their_continuation_lines() {
-        let text = "# My list\n\nWritten before any run.\n\n1. Merging sightings\n   and photos.\n2) Which key to use.\n\n## Notes\nnot an item\n";
+        let text = "# My list\n\nWritten before any run.\n\n1. Length of the fade\n   and its curve.\n2) Where the button goes.\n\n## Notes\nnot an item\n";
         let items = parse(text).unwrap();
         assert_eq!(
             items,
             [
                 Item {
                     item: 1,
-                    text: "Merging sightings and photos.".to_string()
+                    text: "Length of the fade and its curve.".to_string()
                 },
                 Item {
                     item: 2,
-                    text: "Which key to use.".to_string()
+                    text: "Where the button goes.".to_string()
                 }
             ]
         );

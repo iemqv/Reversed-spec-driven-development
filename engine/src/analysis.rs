@@ -88,7 +88,7 @@ fn json_list<'a>(value: &'a Value, name: &str) -> Result<&'a Vec<Value>, String>
         .ok_or(format!("the JSON has no `{name}` array"))
 }
 
-fn parse_json(output: &str) -> Result<Value, String> {
+pub fn parse_json(output: &str) -> Result<Value, String> {
     let body = json_object(output).ok_or("the output contains no JSON object")?;
     serde_json::from_str(body).map_err(|e| format!("the output is not valid JSON: {e}"))
 }

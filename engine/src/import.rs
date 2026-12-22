@@ -973,7 +973,7 @@ mod tests {
 
     #[test]
     fn marks_in_lists_and_tables_are_read() {
-        let text = "# Marks, task 1\n\nrater.kind: human\n\n1: important\n- 2. Not important\n| 3 | unimportant |\n4 — important (sightings)\n5:\n";
+        let text = "# Marks, task 1\n\nrater.kind: human\n\n1: important\n- 2. Not important\n| 3 | unimportant |\n4 — important (the fade)\n5:\n";
         let marks = parse_marks(text).unwrap();
         assert_eq!(
             marks,

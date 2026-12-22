@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
 
@@ -28,19 +28,24 @@ pub fn check_skills(freeze: &Freeze) -> Result<Vec<PathBuf>> {
             frozen.commit
         );
     }
+    skill_dirs(&frozen.path)
+}
+
+/// The skill directories in a clean checkout of the skills repository.
+pub fn skill_dirs(path: &Path) -> Result<Vec<PathBuf>> {
     let mut status_args = vec!["status", "--porcelain=v1", "--untracked-files=all", "--"];
     status_args.extend(SKILL_DIRS.iter().copied());
-    let dirty = git(&frozen.path, &status_args)?;
+    let dirty = git(path, &status_args)?;
     if !dirty.trim().is_empty() {
         bail!(
             "the grill-me skills at {} have uncommitted changes: {}",
-            frozen.path.display(),
+            path.display(),
             dirty.lines().collect::<Vec<_>>().join(", ")
         );
     }
     let mut dirs = Vec::new();
     for rel in SKILL_DIRS {
-        let dir = frozen.path.join(rel);
+        let dir = path.join(rel);
         if !dir.join("SKILL.md").is_file() {
             bail!("{} has no SKILL.md", dir.display());
         }

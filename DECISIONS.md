@@ -318,12 +318,11 @@ repository, so a wrong full hash is recorded as given.
 **Decision:** what data the engine's tests use.
 
 **Answer:** anonymised data. Every fixture that resembled the human's project
-is replaced with a clearly unrelated made-up domain and a made-up model name,
-in the same shape. This applies to all engine tests, including those written
+is replaced with a clearly unrelated made-up domain and a made-up model name.
+This applies to all engine tests, including those written
 before this step.
 
-**Consequence:** the tests use bird-ringing records (ring numbers, sightings,
-sites and observer codes) and the model name `model-k9`. Nothing from the raw
+**Consequence:** the tests use made-up stories and the model name `model-k9`. Nothing from the raw
 task-1 files appears in the repository; the task-1 re-score is checked by
 hand, outside the tests.
 
@@ -397,7 +396,8 @@ consequences, not likelihood. A choice is dropped only when a wrong answer
 would be cheap and visible. The test itself is unchanged.
 
 **Consequence:** this follows the task's "a reasonable default is still a
-decision". The task-1 calibration case "email is free at once" is still
+decision". The v1 calibration case "email is free at once" (from a made-up
+notes service, not an evaluation task) is still
 expected to be dropped, by the cheap-and-visible part of the test; this is
 not re-checked.
 
@@ -657,3 +657,106 @@ of those entries has not been marked. The command is
 `rsdd-eval offline-task-only`, with the prompt
 `eval/prompts/open-decisions.md`. Because `freeze` covers `eval/prompts/`, an
 evaluation root frozen earlier must be continued from its own commit.
+
+## 43. Two-pass reviewer: design and offline threshold
+
+**Decision:** what is built on the result of decision 42, and when it counts
+as working on the stored tasks.
+
+**Answer:** pass 1 lists open decisions from the task text alone. Pass 2, a
+fresh agent, gets that list, the task and the diff, finds what the code chose
+for each decision, adds decisions visible only in the diff, and asks at most 5
+questions. The offline check reuses the lists of decision 42: five tasks, 3
+runs each, `claude-opus-5-5`, effort `high`, unchanged `match.md`. There is no
+human marking in this check (agreed with the human), so usefulness outside the
+reference lists is not measured.
+
+**Threshold, set before the run.** Pass means both hold, summed over the five
+tasks and averaged over the runs:
+
+1. Reference items raised as questions, strict reading: at least 8.0 of 16.
+   This is what the first 5 entries of the pass 1 lists reach without looking
+   at the code, and v2's questions reach 5.3.
+2. Questions asked: at most 20 per run (v2 asked 17.0; the limit allows 25).
+
+**Consequence:** if it passes, the two-pass reviewer is the RSDD variant in
+the synthetic pilot. If not, v2 is, and the human is told. Tasks 1–5 remain
+tuning data (decision 36).
+
+## 44. Evidence comes from synthetic projects first
+
+**Decision:** which fresh data RSDD is compared on.
+
+**Answer:** synthetic projects with a hidden statement of intent, written
+before the tasks. A simulated owner answers from it, and hidden tests check
+the final code against it. Variants: code without questions, control, SDD
+(interview, spec, implementation, using grill-me) and RSDD. Hidden
+requirements are classed by where they become visible: the task text, the
+repository, or only the written code; results are reported per class. The
+project author, the variants and the judge are separate agents. One pilot
+project is used to debug the process and does not count as evidence. The
+variants and the threshold are frozen before the main projects are run.
+
+**Consequence:** the process can run without the human, and it measures the
+final code, not only the questions. The main risk is that a model plants gaps
+that a model finds easily, so a few real tasks are still needed later as
+confirmation.
+
+## 45. The two-pass reviewer did not pass; v2 goes into the pilot
+
+**Decision:** what follows from the run under the threshold of decision 43.
+
+**Answer:** not passed. Reference items raised as questions, strict: mean 6.0
+(6 in every run) against the required 8.0. Questions asked: mean 13.3 (13 to
+14), within the limit of 20. As set before the run, RSDD in the synthetic
+pilot uses reviewer v2. The threshold and the brief are not changed.
+
+**What the accounting shows:** most items that pass 1 had found and pass 2 did
+not ask about were dropped on purpose, as already settled by the task or as
+failing the importance test once the code's choice was known. So the loss is
+not only in noticing decisions but in judging them after seeing the code. This
+explains these runs; it has not been tested separately.
+
+**Consequence:** the pass 2 brief and `rsdd-eval offline-two-pass` are kept as
+a recorded experiment and are not wired into the skill. No further tuning on
+tasks 1–5: they have been used for v2, v2.1 and this design already.
+
+## 46. Import fixtures are replaced by an unrelated story
+
+**Decision:** what story the fixtures of `engine/tests/import.rs` tell.
+
+**Answer:** a new made-up one, a sleep timer in a podcast player (decided by
+the human). What the tests check stays the same.
+
+**Consequence:** this replaces the description of the import fixtures in
+decision 23.
+
+## 47. Synthetic pilot: result
+
+**Decision:** what the pilot of decision 44 showed. It debugs the process and
+is not evidence (one project, 3 tasks, 1 run, a model as the owner).
+
+**Answer:** the process works end to end. Hidden requirements passed, of 17:
+code without questions 4, RSDD (reviewer v2) 15, control 16, SDD 17. All
+final repositories pass the basic and the visible tests, and the audit flagged
+no session. Cost: 18.24 USD in total.
+
+- RSDD's two misses are both of the class that only the written code shows,
+  where it was expected to be strongest. In one the reviewer saw the behaviour
+  and dropped it as visible and cheap; in the other it took the behaviour as
+  required by the task. Control and SDD asked about both.
+- The report's question count is wrong for SDD: grill-me words its decisions
+  so that "yes" accepts them, and the owner classed 50 of them as
+  confirmations. All 67 went to the human, against 14 for RSDD and 13 for
+  control. The main run must count every item put to the human.
+- The tasks are too easy to separate the methods: three variants are near the
+  ceiling, and 4 to 6 non-trivial requirements fit into 5 questions.
+
+**Setup choices made during the smoke runs:** coders are told which tools they
+can use, with no wider permissions; when asked to confirm a summary, the owner
+corrects only what says the opposite of the intent and does not point out
+omissions, which may understate SDD.
+
+**Consequence:** before the main run the tasks need more hidden requirements,
+and the counting of SDD's questions must be fixed. The main run waits for the
+human's decision.
