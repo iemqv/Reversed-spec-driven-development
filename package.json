@@ -1,0 +1,42 @@
+{
+  "name": "rsdd",
+  "version": "0.1.0",
+  "description": "Reversed Spec-Driven Development: your coding agent writes the code first, then shows you the decisions it made for you.",
+  "keywords": [
+    "agent-skills",
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "coding-agent",
+    "code-review",
+    "human-in-the-loop",
+    "llm",
+    "rsdd",
+    "spec-driven-development"
+  ],
+  "homepage": "https://github.com/iemqv/Reversed-spec-driven-development#readme",
+  "bugs": "https://github.com/iemqv/Reversed-spec-driven-development/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iemqv/Reversed-spec-driven-development.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "rsdd": "bin/rsdd.mjs"
+  },
+  "files": [
+    "bin",
+    "skills/rsdd"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "test": "node --test",
+    "version": "node -p \"require('./package.json').version\" > skills/rsdd/VERSION && git add skills/rsdd/VERSION"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  }
+}

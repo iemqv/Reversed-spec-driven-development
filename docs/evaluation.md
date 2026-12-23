@@ -14,7 +14,7 @@ than asking **before** the code exists?
 
 The control variant separates the two things RSDD changes at once: *when* the
 questions are asked (after code) and *how* they are filtered (the importance
-rules and the 5-question limit from `reviewer.md`).
+rules and the 5-question limit from `reviewer-v2.md`).
 
 ## Variants
 
@@ -22,7 +22,7 @@ rules and the 5-question limit from `reviewer.md`).
 |---|---|---|---|
 | **G** | grill-me | before code | `grill-me` → `grilling` from [mattpocock/skills](https://github.com/mattpocock/skills), commit pinned at freeze |
 | **R** | RSDD | after code | `skills/rsdd`: A codes, B reviews, the human answers. C is not run: the evaluation measures questions only |
-| **K** | control | before code | [`eval/control-brief.md`](../eval/control-brief.md): the importance test, ranking and 5-question limit copied from `reviewer.md`, with everything about the diff removed |
+| **K** | control | before code | [`eval/control-brief.md`](../eval/control-brief.md): the importance test, ranking and 5-question limit copied from `reviewer-v2.md`, with everything about the diff removed |
 
 How each variant runs:
 
@@ -42,7 +42,7 @@ still count, and the violation is reported (decision 14).
 Before the first task is run, `rsdd-eval freeze` writes `freeze.json` in the
 evaluation root. It records:
 
-- the commit of this repository and the sha256 of `reviewer.md`, `coder.md`,
+- the commit of this repository and the sha256 of `reviewer-v2.md`, `coder.md`,
   `SKILL.md`, `eval/control-brief.md`, `eval/normalizer-brief.md` and
   `eval/prompts/*.md`;
 - the grill-me skill commit used for G;

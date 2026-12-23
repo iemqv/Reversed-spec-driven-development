@@ -12,7 +12,7 @@ pub enum Importance {
     Important,
     Unimportant,
     Uncovered,
-    /// Only asked to confirm a summary; not counted as a question.
+    /// Only asked to confirm a summary or a plan.
     Confirmation,
 }
 

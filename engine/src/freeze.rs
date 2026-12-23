@@ -14,7 +14,6 @@ pub const FREEZE_FILE: &str = "freeze.json";
 const FROZEN_FILES: &[&str] = &[
     "skills/rsdd/SKILL.md",
     "skills/rsdd/agents/coder.md",
-    "skills/rsdd/agents/reviewer.md",
     "skills/rsdd/agents/fixer.md",
     "eval/control-brief.md",
     "eval/normalizer-brief.md",

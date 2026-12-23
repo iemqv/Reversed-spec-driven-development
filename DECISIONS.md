@@ -760,3 +760,372 @@ omissions, which may understate SDD.
 **Consequence:** before the main run the tasks need more hidden requirements,
 and the counting of SDD's questions must be fixed. The main run waits for the
 human's decision.
+
+## 48. Main synthetic run: question, limit and variants
+
+**Decision:** what the main run compares (agreed with the human).
+
+**Answer:** which 5 questions to ask the human, and when: before the code,
+after it, or both. Every variant may put at most 5 items per task to the
+human, and a request to confirm something counts. Variants: code without
+questions, RSDD (reviewer v2), control, SDD capped at 5, and a hybrid (up to 3
+questions before the code, the rest after). SDD without a limit runs once per
+task as a ceiling. Two new projects, 4 tasks each, 5 runs (see 50).
+
+**Consequence:** if the hybrid or RSDD does better than control, the review
+after the code is developed further. If control does no worse, the project
+moves to a short round of questions before the code. The threshold is recorded
+before the run, and the human sees the hidden intents first.
+
+## 49. What the paper behind RSDD does and does not support
+
+**Decision:** how the results of arXiv:2603.03406 relate to ours.
+
+**Answer:** they measure something else. The paper's reviewer looks for bugs
+against a given specification, its plan comes from a model without new
+information, and no human takes part. Here the missing information is with
+the human, and the methods differ in how much of it they get. The paper itself
+reports that review gains little on lean specifications (+2.3 points against
++9.8), which is our case.
+
+**Consequence:** the paper does not contradict our results, and it is not
+evidence for asking after the code. It fits an order in which the human's
+answers come first and a review checks the code against them.
+
+## 50. Threshold of the main synthetic run
+
+**Decision:** what counts as a difference between two variants. Written before
+the run; the run starts only after the human has seen the intents and this
+threshold.
+
+**Answer:** the measure is the weighted share of hidden requirements passed,
+over 8 tasks and 5 runs (75 requirements, total weight 154 per run). For each
+task the five runs are averaged first. The human asked for more than the 2 runs
+planned at first; the number was changed before any paid session. Variant X is
+better than Y if both hold:
+
+- its mean over the 8 tasks is at least 5 points higher;
+- it is ahead in at least 5 of the 8 tasks and behind in at most 2.
+
+Anything else is "no difference shown". The comparisons that decide are
+hybrid against control and RSDD against control. SDD capped at 5 against
+control, hybrid against RSDD, and the results per class are reported but
+decide nothing. SDD without a limit is a ceiling only.
+
+- Hybrid or RSDD better than control: that order is developed further. If both
+  are, the hybrid is chosen only if it is also better than RSDD.
+- Neither better: the review after the code has not earned its cost, and the
+  project moves to a short round of questions before the code.
+
+**Known limits:** five runs of 8 tasks from two projects can still miss a small
+real difference. RSDD and the hybrid have a second coding pass (the
+fixer) that control does not have. This is part of the method and does not
+weaken a win; the analysis only says whether the questions or the second pass
+brought it. The owner is simulated by a model.
+
+**Consequence:** the projects, the prompts and this threshold are not changed
+after the first paid session. A run that fails for technical reasons is
+repeated; a run with a bad result is not.
+
+## 51. A hidden test that rejects a choice the owner left open
+
+**Decision:** how to score runs that fail every hidden test of one task for a
+reason the intent does not care about. Written while the main run is
+unfinished (64 of 208 runs), before any totals were computed. The human
+agreed to it at that point.
+
+**Answer:** in one task of the main run two of the finished runs (one control,
+one hybrid) got 0 of 9. Both made an optional argument mandatory. The owner had been asked about this and left
+it to the implementer. The hidden tests call the command without the option,
+so all of them fail at the first step. That is an error in the tests, not in
+the code. Therefore:
+
+- the frozen projects stay as they are until all runs are finished; no session
+  sees the tests, so no session has to be repeated;
+- then all runs of all variants of that task are scored again with tests that
+  name the option explicitly, with the value it has by default;
+- the corrected score decides under the threshold of 50, and the original
+  score is reported next to it;
+- the same is done for another test only if a run fails the basic tests
+  because of a choice the intent leaves open. A low score alone is no reason.
+
+**Consequence:** the threshold and the comparisons of 50 do not change.
+
+## 52. Result of the main synthetic run
+
+**Decision:** what the run of 48-51 shows (208 runs, about $363 with the
+sessions lost to a usage limit).
+
+**Answer:** weighted share of hidden requirements passed, corrected scores:
+no questions 24.2, control 54.7, RSDD 57.7, hybrid 59.7, SDD capped at 5
+questions 76.6, SDD without a limit 83.6 (one run, 19 questions per task).
+
+- Hybrid - control: +4.95, ahead in 6 of 8 tasks, behind in 1. Below the 5
+  points of decision 50: no difference shown.
+- RSDD - control: +2.97, ahead in 6, behind in 2: no difference shown.
+- Capped SDD - control: +21.9, ahead in all 8. It also leads the hybrid and
+  RSDD in all 8. This comparison had no deciding role in 50.
+- Uncorrected scores: hybrid - control +8.5, RSDD - control +8.0. Both would
+  have passed. The correction of 51 was agreed on for one task after two runs
+  had been seen; under its general rule it was applied to a second task (one
+  control run) after the totals were known. With the first correction alone
+  hybrid - control is +6.7. An independent check found that all four changed
+  runs meet the rule and that no other run does.
+
+**Why capped SDD leads:** the limit counts questions, not decisions. In a count
+of 64 texts (not truly blind, the format gives the variant away) capped SDD
+put about 21 decisions to the human per task, the others 4 to 5, with about
+as many words as RSDD (945 and 942). It states what it will assume, and the
+owner corrects what is wrong. That this causes the lead is likely but not
+tested. The simulated owner reads every assumption; a human may not.
+
+**Consequence:** by 50 the review after the code has not earned its cost. The
+run does not separate the order of questions from their form, because only
+capped SDD used stated assumptions.
+
+## 53. Second synthetic run: the same form of questions for every order
+
+**Decision:** how to separate when the human is asked from how. Agreed with
+the human; written before the prompts and before any session.
+
+**Answer:** three new variants on the same 8 tasks, 5 runs each. In each the
+human gets one message with at most 5 items: up to 4 questions, and as the
+last item a short list of at most 20 decisions, one line each, that stand
+unless the human objects.
+
+- `control-list`: the message comes before the code; the list holds what the
+  coder would do.
+- `rsdd-list`: the message comes after the code of `direct`; the list holds
+  what the code does.
+- `sdd-review`: starts from the finished result of capped SDD and adds the
+  message of `rsdd-list`. The human answers up to 10 items here, so this is
+  not an equal comparison: it asks whether a look at the code still finds
+  wrong decisions after a good interview.
+
+Measure, corrected tests and the meaning of "better" as in 50 and 51.
+
+- `rsdd-list` better than `control-list`: asking after the code is worth it.
+  Better than capped SDD too: RSDD is developed further and confirmed on a new
+  project.
+- `sdd-review` better than capped SDD: the review of silent decisions becomes
+  a step after SDD, also to be confirmed on a new project.
+- Neither: asking after the code is given up, and the short interview stays.
+
+**Known limits:** the tasks have been used once, and the idea comes from their
+results, so a win here is not final. The prompt author sees neither the tasks
+nor the intents nor the results. The list of capped SDD was not limited to 20.
+
+## 54. A quick first look before the full second run
+
+**Decision:** the human wants a rough direction before a thorough comparison.
+
+**Answer:** the run of 53 is split. First 2 of the 5 runs on all 8 tasks for
+the three new variants, compared with runs 1 and 2 of the variants already
+finished. Written before any session. For each of `rsdd-list` -
+`control-list`, `rsdd-list` - capped SDD and `sdd-review` - capped SDD:
+
+- mean difference of 5 points or more: worth the full comparison;
+- 0 or less: dropped;
+- between: unclear, the human decides whether to go on.
+
+**Consequence:** the first look gives a direction and proves nothing. If the
+run goes on, these 2 runs count as part of the 5, and 53 decides.
+
+## 55. Result of the first look
+
+**Decision:** which directions of 53 are worth more runs, by the rule of 54.
+
+**Answer:** 8 tasks, runs 1 and 2, corrected tests. Weighted share: control
+55.2, control-list 76.7, RSDD 57.7, rsdd-list 80.2, capped SDD 77.7,
+sdd-review 83.8.
+
+- `sdd-review` - capped SDD: +6.2, ahead in 4 tasks, equal in 4. Worth more
+  runs. It takes a second message to the human; wrong decisions left per task
+  go from 2.1 to 1.5, those of weight 3 hardly change (0.62 to 0.56).
+- `rsdd-list` - `control-list`: +3.5, ahead in 6, behind in 2. Unclear.
+- `rsdd-list` - capped SDD: +2.5, ahead in 2, behind in 5. Unclear.
+- Not part of the rule: the list adds about 22 points both before the code
+  and after it, in all 8 tasks. The new prompts also differ from the old ones
+  in other ways, more so for control than for RSDD.
+
+**Consequence:** the form of the message matters far more than its moment. Two
+runs on tasks that were used before are a direction, not a proof.
+
+## 56. Plan of the next run (not started)
+
+**Decision:** how the directions of 55 are confirmed. Replaces the three
+remaining runs of 53 on the used tasks. It starts only when the human says so.
+
+**Answer:** 2 new projects with 4 tasks each, 3 runs per task, written by
+authors who do not see the prompts or the results. Variants, with unchanged
+prompts: `control-list`, `rsdd-list`, capped SDD, `sdd-review` (plus `direct`,
+from which `rsdd-list` starts). About $180. "Better" as in 50: 5 points and
+ahead in at least 5 of 8 tasks, behind in at most 2.
+
+- `sdd-review` against capped SDD: is the check of the code worth a second
+  message?
+- `rsdd-list` against `control-list`: before or after the code?
+- `rsdd-list` against capped SDD: can it replace the interview?
+
+Hidden tests must accept every choice the intent leaves open; the authors check
+this with an implementation that makes the open choices differently (51). The
+human sees the intents before the run.
+
+## 57. Field trial of the check after the code
+
+**Decision:** what is used on real tasks meanwhile.
+
+**Answer:** `skills/decision-check`: the human's usual SDD, then the review
+step of `sdd-review` with the tested reviewer prompt (limits filled in) and the
+fixer of the skill `rsdd`. The orchestration text is new and untested. It does
+not replace the reviewer of `rsdd`.
+
+**What it shows:** how many silent decisions a real person corrects, how bad
+they were, how many lines had to be read for that, and what was missed. There
+is no comparison group, so it shows usefulness, not superiority. The log stays
+on the human's machine.
+
+**Consequence:** the tested prompts are not changed because of the field trial
+before the run of 56 is finished.
+
+## 58. Threshold and setup of the confirming run
+
+**Decision:** details of the run of 56, written before any session.
+
+**Answer:** projects C and D, 8 tasks, 73 requirements, 3 runs per task,
+prompts as in 53. Each of the three comparisons of 56 is judged by itself with
+the threshold of 50, over the new tasks alone; the old runs are not added.
+
+- `sdd-review` better than capped SDD: the check of the code becomes a fixed
+  step after SDD. Otherwise it stays an option for risky changes.
+- `rsdd-list` better than `control-list`: asking after the code is worth it.
+  Otherwise the order is free and the simpler one is taken.
+- `rsdd-list` better than capped SDD: it replaces the interview. No difference
+  shown: the cheaper of the two in money and in reading is preferred, and this
+  is said to be a choice and not a result.
+
+The rule of 51 for tests that reject an open choice stays, for all variants
+alike. The time limit of a test suite is 600 seconds instead of 120, because
+the hidden tests of one task need about a minute when several run at once.
+
+## 59. Result of the confirming run
+
+**Decision:** what the run of 56 and 58 shows (120 runs, $175, projects C and
+D, prompts unchanged, frozen files unchanged at the end).
+
+**Answer:** weighted share of hidden requirements passed: no questions 29.2,
+capped SDD 74.5, sdd-review 80.5, rsdd-list 84.1, control-list 84.4.
+
+- `sdd-review` - capped SDD: +6.0, ahead in 5 of 8 tasks, behind in 0. Passes.
+- `rsdd-list` - `control-list`: -0.3, ahead in 6, behind in 2. No difference
+  shown.
+- `rsdd-list` - capped SDD: +9.6, ahead in 6, behind in 2. Passes; the
+  bootstrap interval still touches zero (-0.4 to 18.4).
+- Not decided in advance: `control-list` - capped SDD: +9.9, ahead in 7,
+  behind in 0. In the first look (55) the same difference was -1.0.
+
+**Consequence:** the list of decisions made for the human is what works, not
+the moment of asking. By 58 the order is free and the simpler one is taken:
+the list before the code (one coding pass, $1.69 against $2.16 per task). The
+check after the code becomes a fixed step after an SDD interview. Whether the
+check after the code still adds something after `control-list` was not tested.
+
+**Independent check of 59:** scores recomputed with other code, all hidden
+tests run again (120 of 120 agree), no false failures through wording or
+format. In some runs the simulated owner let a wrong line stand and the code
+followed it; counting those as passed gives control-list 86.0, rsdd-list 87.5,
+sdd-review 83.3, capped SDD 77.9, and the same three verdicts. Of 174 failed
+requirements outside `direct`, 170 were never raised with the owner.
+
+**Limits:** nearly all of the lead of the list variants over capped SDD comes
+from project C (rsdd-list - capped SDD: +19.8 there, -0.6 in D). Their prompt
+is also about 9 kB of guidance against 0.5 kB for the interview, so the run
+does not show that the list alone is what helps. `sdd-review` gets a second
+message to the human.
+
+## 60. RSDD ships with the list, and keeps its name
+
+**Decision:** which variant the skill `rsdd` is (made by the human).
+
+**Answer:** `rsdd-list`: code first, then at most 4 questions and a list of at
+most 20 decisions, then the fix. By 58 and 59 the simpler `control-list` was to
+be taken, because no difference between them was shown. The human prefers to
+keep asking after the code, so this is a choice and not a result. Publicly the
+method is only called RSDD, and the README does not claim that the order of
+coding and asking is what helps.
+
+**Consequence:** `skills/rsdd` uses the tested prompt `list-after.md` with its
+limits filled in. The former reviewer moves to `eval/prompts/reviewer-v2.md`
+and `reviewer-v2-pass2.md`; the variant `rsdd` of the engine uses it there.
+`/rsdd review` now also fixes the code. Several tasks in one prompt run in
+parallel worktrees; that part is new and has not been measured.
+
+## 61. HumanEvalComm: pilot
+
+**Decision:** how the public benchmark is run. Written before any session.
+
+**Answer:** `eval/humanevalcomm/convert.py` turns HumanEvalComm v2 (759
+modified descriptions of HumanEval problems, arXiv:2406.00215) into a project
+for `rsdd-eval bench`. The simulated owner knows the original description, not
+the tests. The measure is pass@1. Variants: `direct`, `sdd-capped`,
+`rsdd-list`; same model, effort and prompts as in 59.
+
+The pilot has 20 tasks (`--sample 20 --seed 1`, all six kinds, no problem
+twice) and one run. It checks the mechanics and gives the cost and the time of
+a larger run. It decides nothing about the variants. If the setup is not
+changed after it, its runs may count as part of the larger run; the size and
+the threshold of that one are written down before it starts.
+
+**Known limits:** the original HumanEval problems are public and old, so the
+model may know the original description, which lifts all variants, above all
+`direct`. The functions are small and touch no existing code, where RSDD is
+not expected to have an advantage. Communication Rate and Good Question Rate
+are not computed: every variant here is told to ask.
+
+## 62. HumanEvalComm: result of the pilot, size and threshold of the run
+
+**Decision:** what the pilot of 61 showed, and how the larger run is judged.
+Written before its first session; the human agreed to size and cost.
+
+**Pilot:** 20 tasks, 60 runs, $24, 10 minutes, no failed run. pass@1: `direct`
+14 of 20, `sdd-capped` 20 of 20, `rsdd-list` 20 of 20.
+
+**Answer:** 120 tasks, 20 of each kind (`--sample 120 --seed 1`), one run, the
+same variants, prompts, model and effort. The first 20 tasks are those of the
+pilot, and their runs count, since nothing was changed. Their results were
+known when this was written, so the 100 new tasks are also reported alone.
+
+Two comparisons: `rsdd-list` against `direct`, and `rsdd-list` against
+`sdd-capped`. X is better than Y if its pass@1 is at least 5 points higher and
+the exact McNemar test over the tasks gives p < 0.05. Anything else is "no
+difference shown". After the pilot the second comparison is expected to end
+that way, because both are near the ceiling.
+
+If a hidden test fails a program for something the original description leaves
+open, that is reported, but no score is corrected. The result goes into the
+README whatever it is.
+
+## 63. HumanEvalComm: result
+
+**Decision:** what the run of 62 shows (360 runs, about $144 with the pilot,
+inputs unchanged at the end), and how it is shown.
+
+**Answer:** pass@1 over 120 tasks: `direct` 78 (65.0%), `sdd-capped` 119
+(99.2%), `rsdd-list` 119 (99.2%).
+
+- `rsdd-list` - `direct`: +34.2 points; 41 tasks gained, none lost, p < 0.001.
+  Better.
+- `rsdd-list` - `sdd-capped`: 0; the same single task fails in both. No
+  difference shown.
+- The 100 new tasks alone give the same verdicts.
+- The task that fails in both (h130-2ac) returns `2` where the test expects
+  `2.0`. The score stays as it is.
+- `direct` by kind, of 20 each: 1a 20, 1c 13, 1p 20, 2ac 4, 2cp 4, 2ap 17.
+  Nearly all of its failures come from descriptions that contradict their
+  examples, and hardly any from missing or ambiguous text alone.
+- Questions per task: 1.2 and a list of 5.3 lines for `rsdd-list`, 4.4 for
+  `sdd-capped`. Cost per task: $0.58 (with `direct`) and $0.62.
+
+**Consequence:** both ways of asking reach the ceiling, so the benchmark shows
+that asking matters and cannot rank the two. The README says this in words and
+has no chart of it (agreed with the human).

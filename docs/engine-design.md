@@ -47,7 +47,7 @@ Test fixtures use made-up data from an unrelated domain; nothing from a real
 task's raw files goes into the repository (decision 23).
 
 Briefs that already exist are used as they are and never copied into the
-engine: `skills/rsdd/agents/coder.md`, `skills/rsdd/agents/reviewer.md`,
+engine: `skills/rsdd/agents/coder.md`, `eval/prompts/reviewer-v2.md`,
 `eval/control-brief.md`, `eval/normalizer-brief.md`. None of them is changed.
 `normalizer-brief.md` is used only for its grouping instructions; rewriting
 uses `eval/prompts/normalize.md`, because the blind format keeps a Risk line

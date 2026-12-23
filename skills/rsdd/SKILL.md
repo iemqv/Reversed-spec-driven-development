@@ -1,143 +1,150 @@
 ---
 name: rsdd
 description: >
-  Reversed Spec-Driven Development: write code first, then find the important
-  decisions it made that the task did not settle, ask the human about them
-  (at most 5 questions), and fix the code against the answers. Use for /rsdd,
-  "rsdd", "code first, ask after". "/rsdd review" runs only the review stage
-  on an existing change: "what did you decide for me".
+  Reversed Spec-Driven Development: write the code first, then show the human
+  the decisions it made without telling them (at most 4 questions and a list
+  of at most 20 decisions to object to), then fix the code against the
+  answers. Takes one task or several in one prompt, and runs independent ones
+  in parallel. Use for /rsdd, "rsdd", "code first, ask after". "/rsdd review"
+  does the same for code that already exists: "what did you decide for me",
+  "check the silent decisions".
 ---
 
 # rsdd
 
-You orchestrate the RSDD cycle: **A** codes → **B** reviews → **the human**
-answers → **C** fixes. A, B and C are separate subagents, each started with a
-**fresh context** (in Claude Code: the Agent tool with a general-purpose agent,
-**never** a fork, because a fork inherits this conversation). Each receives
-only its brief from `agents/` next to this file, with the placeholders
-substituted, and nothing else. You do not write, review or fix code yourself.
+You orchestrate the RSDD cycle: **coder** → **reviewer** → **the human** →
+**fixer**. Coder, reviewer and fixer are separate subagents, each started with
+a **fresh context** (in Claude Code: the Agent tool with a general-purpose
+agent, **never** a fork, because a fork inherits this conversation). Each
+receives only its brief from `agents/` next to this file, with the
+placeholders filled in, and nothing else. You do not write, review or fix code
+yourself.
 
-Modes:
+If your environment has no subagents, start a new non-interactive session of
+the same coding agent for each role. If that is impossible too, tell the human
+before you start: a reviewer that remembers writing the code is not RSDD.
 
-- `/rsdd <task>`: the full cycle, steps 1–7.
-- `/rsdd review`: the review and the questions only, on an existing change.
-  Run steps 1, 3, 4 and 5, then stop. For step 1, ask for the task text the
-  coding agent was given and for the change (uncommitted changes, a git range
-  or a patch file). The change's files are not protected, but any other
-  uncommitted work is.
+## Modes
+
+| Call | What runs |
+|---|---|
+| `/rsdd <task>` | The full cycle, steps 1–6. |
+| `/rsdd <several tasks>` | The full cycle for each task, in parallel where possible: read `references/several-tasks.md` now and follow it. |
+| `/rsdd review [range or patch]` | Code that already exists: steps 1, 3, 4, 5 and 6. No coder. |
+
+**One task or several?** Decide this yourself; the human does not have to say
+it. Several means that the parts could be accepted or rejected separately: a
+numbered list, "and also", unrelated areas. Steps towards one result are one
+task. If in doubt, treat it as one.
+
+## 0. Update notice
+
+Run `node <directory of this file>/scripts/check-update.mjs`. If it prints a
+line, show that line to the human once and go on; never update by yourself. If
+it fails or prints nothing, say nothing.
 
 ## 1. Prepare
 
-- **Task.** Take the task text verbatim, as the human wrote it. Not your
-  summary.
-- **Run directory.** Create a directory outside the repository (`mktemp -d`)
-  and write `task.md` there. Nothing from the run goes into the repository.
-  Tell the human its path.
+- **Run directory.** Create one outside the repository (`mktemp -d`) and tell
+  the human its path. Nothing from the run goes into the repository.
+- **Task.** Write `task.md`: the task as the human wrote it, word for word, not
+  your summary.
 - **Protected files.** Record `git status --porcelain` before anything runs.
   Every file already modified or untracked is someone else's work: list it in
   `protected.txt`. No agent may touch these files, and you must not stash,
-  reset, revert or checkout anything to work around them.
+  reset, revert or check out anything to work around them.
 - **Base.** Record `git rev-parse HEAD`.
 
-## 2. Agent A: code
+In **review** mode also:
 
-Launch A with `agents/coder.md` (`{{TASK_FILE}}`, `{{REPO_DIR}}`,
-`{{PROTECTED_FILES}}`). A replies `done` or `blocked: …`. If blocked, show the
-reason to the human and stop.
+- **Change.** Without an argument it is the uncommitted changes, or, if there
+  are none, the commits of the current branch that its main branch does not
+  have. Ask only if it is still unclear. The files of the change are not
+  protected; other uncommitted work is.
+- **Task.** `task.md` is the human's original request. If you do not know it,
+  ask for it. If the human answered questions before the code was written,
+  append a section `# Answers to questions about this task` with each question
+  and the human's own answer, word for word.
+- **Not the spec.** Do not give the reviewer a spec or plan that an agent
+  wrote, and do not copy statements from it into `task.md`: it holds decisions
+  the human may never have noticed. If there is nothing but a spec, tell the
+  human so and use only what they say they decided themselves.
 
-## 3. Collect the diff
+## 2. Code
 
-Write `diff.patch`: `git diff <base> -- <paths>` for the tracked files that
-changed and are not protected, plus `git diff --no-index /dev/null <file>` for
-each new untracked file not in the protected list. Do not use `git add -N`:
-it changes the index.
+Launch the coder with `agents/coder.md` (`{{TASK_FILE}}`, `{{REPO_DIR}}`,
+`{{PROTECTED_FILES}}`). It replies `done` or `blocked: …`. If blocked, show
+the reason to the human and stop.
 
-If the diff adds comments or docstrings, A broke its brief, and they may carry
-its reasoning to the reviewer. Do not strip them yourself. Tell the human and
-let them decide whether to go on.
+## 3. Review
 
-## 4. Agent B: review
+Write `diff.patch`: `git diff <base> -- <paths>` for the tracked files of the
+change, plus `git diff --no-index /dev/null <file>` for each new untracked
+file that belongs to it. Do not use `git add -N`: it changes the index.
 
-Launch B with `agents/reviewer.md` (`{{TASK_FILE}}`, `{{DIFF_FILE}}`,
-`{{REPO_DIR}}`). Pass nothing from A: not its reply, not your opinion of the
-change, no hints.
+If the coder added comments or docstrings, it broke its brief, and they may
+carry its reasoning to the reviewer. Do not strip them yourself. Tell the
+human and let them decide whether to go on.
 
-Check B's output. If it breaks a rule, send it back to the same B once,
-naming the violation:
-
-- at most 5 questions, ordered by importance;
-- each question is about one decision and has **Now** (with location),
-  **Risk**, **Question** and **Options** (Keep, A, optional B);
-- each question can be understood without reading the code;
-- nothing invented: "no important decisions" is a valid result;
-- no style or plain bug items in the main list.
-
-Save the result as `review.md`.
-
-## 5. The human: answer
-
-Ask the questions in B's order, in the language of the conversation, keeping
-their meaning.
-
-**Ask interactively when you can.** If your environment has a tool that lets
-the human pick from options (in Claude Code, AskUserQuestion; other agents
-have their own), use it. Put Now and Risk in the question text so it stands
-on its own, and give these options:
-
-1. **Keep:** B's label for the current behaviour;
-2. **A:** B's first alternative;
-3. **B:** B's second alternative, if there is one;
-4. **Not important: let the agent decide** (the code stays as it is);
-5. **Other**: free text. Add it yourself if the tool does not.
-
-If the tool limits the number of questions per call, ask in batches, most
-important first. If there is no such tool, list the questions in chat, each
-with lettered options (a = Keep, b, c, d = not important, or the human's own
-text), and accept short answers such as `1b, 2d, 3: <text>`.
-
-Do not answer any question yourself and do not argue with the answers.
-
-Write `spec.md`:
+Launch the reviewer with `agents/reviewer.md` (`{{TASK_FILE}}`,
+`{{DIFF_FILE}}`, `{{REPO_DIR}}`). If `task.md` holds earlier answers, append
+this to the prompt:
 
 ```
-# Spec
-## Task
-<task, verbatim>
-## Decisions
-1. <decision title>: <chosen option's label and line; or the human's own text, verbatim>
-   [keep | change | agent's choice]
-...
+## Earlier answers
+
+The task file also contains questions about this task that the human has already answered; these answers count as settled.
 ```
 
-Mark an answer **keep** for Keep, **change** for A, B or Other, and **agent's
-choice** for Not important. Show the spec to the human.
+Pass nothing else: not the coder's reply, no opinion, no hints. If the output
+has more than 4 questions or 20 list lines, or breaks the format, send it back
+to the same reviewer once and name the violation. Save it as `review.md`.
 
-## 6. Agent C: fix
+## 4. The human decides
 
-Launch C with `agents/fixer.md` (`{{SPEC_FILE}}`, `{{DIFF_FILE}}`,
-`{{REPO_DIR}}`, `{{PROTECTED_FILES}}`). Run C even if every decision is keep:
-C also adds the comments and docstrings that A was not allowed to write.
+Speak the language of the conversation and keep the meaning.
 
-If C returns a **Question**, ask it as in step 5. Append the answer to
-`spec.md` and send it to the same C to continue. After two such rounds, stop
-and hand over to the human.
+1. **Questions**, in the reviewer's order. Use a tool for choosing options if
+   there is one (in Claude Code, AskUserQuestion). Put Now and Risk into the
+   question text so that it stands on its own. Options: **Keep**, **A**, **B**
+   (if there is one), **Not important: let the agent decide**, and free text.
+   Without such a tool, list them in chat with lettered options and accept
+   short answers such as `1b, 2d, 3: <text>`.
+2. **The list**, whole and numbered, in one message: "This is what the code
+   does now where the task left it open. Which lines are wrong?" Leave no line
+   out and do not say which ones you find right. The human answers with
+   numbers and corrections, or "all fine".
 
-## 7. Finish
+Do not show "Core of the change". Do not answer for the human and do not argue
+with the answers. If the reviewer found nothing, say so; do not invent
+questions.
 
-Check, comparing with step 1:
+Write `spec.md`: the content of `task.md`, then every question and every list
+line with the human's answer, word for word where they wrote text. Mark each
+one:
 
-- no protected file changed;
-- no new untracked files appeared besides those that belong to the change
-  (caches, virtual environments, temporary files). List any you find to the
-  human; do not delete anything yourself.
+- **keep**: Keep, or a list line without an objection;
+- **change**: A, B, free text, or a corrected list line;
+- **agent's choice**: Not important.
 
-Do not relay C's claims as facts. Check the claims that matter against the
-code, and mark the rest as unverified.
+## 5. Fix
 
-Then show the human:
+Launch the fixer with `agents/fixer.md` (`{{SPEC_FILE}}`, `{{DIFF_FILE}}`,
+`{{REPO_DIR}}`, `{{PROTECTED_FILES}}`). After a coder, run it even if nothing
+is marked *change*: it also writes the comments the coder was not allowed to
+write. In review mode, skip it if nothing is marked *change*.
 
-- C's summary, with corrections from your checks;
-- `git diff --stat` for the files the run changed;
-- the run directory.
+If it returns a **Question**, ask it as in step 4, append the answer to
+`spec.md` and send it to the same fixer. After two such rounds, stop and hand
+over to the human.
 
-**Do not commit** unless the human asks.
+## 6. Finish
+
+Check that no protected file changed and that no stray files appeared (caches,
+virtual environments, temporary files). List any you find; do not delete them
+yourself. Check the fixer's claims that matter against the code, and mark the
+rest as unverified.
+
+Show the human the fixer's summary with your corrections, `git diff --stat`
+for the files of the run, and the run directory. **Do not commit** unless the
+human asks.

@@ -1,0 +1,33 @@
+# `npm version minor && git push --follow-tags` releases to npm and GitHub.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write # the GitHub release
+  id-token: write # npm trusted publishing, no token stored
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm test
+      - name: Check that the tag matches the package
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Publish to npm
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$(npm view "rsdd@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "rsdd@$version is already on npm"
+          else
+            npm publish
+          fi
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes

@@ -21,7 +21,7 @@ use super::{
 use crate::sections::{DECISIONS_HEADING, decision_section};
 use crate::util::{canonical_dir, read_json, sha256_bytes, write_json};
 
-pub const BRIEF: &str = "skills/rsdd/agents/reviewer-pass2.md";
+pub const BRIEF: &str = "eval/prompts/reviewer-v2-pass2.md";
 pub const LIST_FILE: &str = "decisions.md";
 /// As `offline::NO_REPO`, but without ruling out the list.
 pub const NO_REPO: &str = "not available: the repository is not on this machine. Work from the task, the listed decisions and the diff only, and do not look for the repository elsewhere";

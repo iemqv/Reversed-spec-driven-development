@@ -38,7 +38,7 @@ impl Setup {
     fn new() -> Setup {
         let f = Fixture::new();
         write(&f.rsdd.join("eval/prompts/open-decisions.md"), LIST_PROMPT);
-        write(&f.rsdd.join("skills/rsdd/agents/reviewer-pass2.md"), BRIEF);
+        write(&f.rsdd.join("eval/prompts/reviewer-v2-pass2.md"), BRIEF);
         let base = f.tmp.path().canonicalize().unwrap();
         let s = Setup {
             inputs: base.join("offline-inputs"),
@@ -217,7 +217,7 @@ fn changed_or_missing_lists_are_refused_and_new_runs_are_added() {
     fs::write(s.list_file(1), text).unwrap();
     assert!(s.fails("1").contains("is not finished"));
 
-    let brief = s.f.rsdd.join("skills/rsdd/agents/reviewer-pass2.md");
+    let brief = s.f.rsdd.join("eval/prompts/reviewer-v2-pass2.md");
     write(&brief, &format!("{BRIEF}More.\n"));
     assert!(s.fails("1").contains("the two-pass brief changed"));
     assert_eq!(s.count("reviewer"), 2);

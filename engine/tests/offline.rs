@@ -19,7 +19,7 @@ const REVIEW: &str = "## Decisions to confirm\n\n### 1. Retention period\n- **No
 fn setup(f: &Fixture) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
     git(&f.rsdd, &["tag", "rsdd-reviewer-v1"]);
     write(
-        &f.rsdd.join("skills/rsdd/agents/reviewer.md"),
+        &f.rsdd.join("eval/prompts/reviewer-v2.md"),
         "# reviewer two layers\nTask: `{{TASK_FILE}}`\nDiff: `{{DIFF_FILE}}`\nRepository: `{{REPO_DIR}}`\n",
     );
     let base = f.tmp.path().canonicalize().unwrap();
@@ -153,7 +153,7 @@ fn offline_refuses_a_changed_brief_in_the_same_directory() {
     let (inputs, reference, out) = setup(&f);
     offline(&f, &inputs, &reference, &out, &["--runs", "1"]);
     write(
-        &f.rsdd.join("skills/rsdd/agents/reviewer.md"),
+        &f.rsdd.join("eval/prompts/reviewer-v2.md"),
         "# reviewer three\nTask: `{{TASK_FILE}}`\nDiff: `{{DIFF_FILE}}`\nRepository: `{{REPO_DIR}}`\n",
     );
     let output = Command::new(BIN)

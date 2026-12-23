@@ -13,7 +13,7 @@ pub const CODER: &str = "coder";
 pub const REVIEWER: &str = "reviewer";
 pub const REVIEWER_RESUME: &str = "reviewer-resume";
 pub const CODER_BRIEF: &str = "skills/rsdd/agents/coder.md";
-pub const REVIEWER_BRIEF: &str = "skills/rsdd/agents/reviewer.md";
+pub const REVIEWER_BRIEF: &str = "eval/prompts/reviewer-v2.md";
 pub const DIFF_FILE: &str = "rsdd.diff";
 pub const PENDING_COMMENTS: &str = "comments";
 pub const MAX_QUESTIONS: usize = 5;
@@ -192,6 +192,22 @@ pub fn resume_prompt(violations: &[String]) -> String {
 }
 
 pub fn review_violations(text: &str) -> Vec<String> {
+    review_violations_within(text, MAX_QUESTIONS)
+}
+
+pub fn review_violations_within(text: &str, limit: usize) -> Vec<String> {
+    decision_violations(text, limit, "Now", "Keep", true)
+}
+
+/// `now` and `keep` are the labels of the current behaviour and of the option
+/// that leaves it. `located` asks for a `path:line` in the first.
+pub fn decision_violations(
+    text: &str,
+    limit: usize,
+    now: &str,
+    keep: &str,
+    located: bool,
+) -> Vec<String> {
     let section = decision_section(text);
     if !section.found {
         return vec!["the output has no `## Decisions to confirm` section".to_string()];
@@ -209,9 +225,9 @@ pub fn review_violations(text: &str) -> Vec<String> {
     // Past the limit the reviewer is sent back once; if it still asks too many,
     // the violation is recorded and collect counts them all (DECISIONS.md,
     // step 3, decision 14).
-    if section.blocks.len() > MAX_QUESTIONS {
+    if section.blocks.len() > limit {
         violations.push(format!(
-            "{} questions; at most {MAX_QUESTIONS} are allowed",
+            "{} questions; at most {limit} are allowed",
             section.blocks.len()
         ));
     }
@@ -224,7 +240,7 @@ pub fn review_violations(text: &str) -> Vec<String> {
             ));
         }
         violations.extend(
-            block_violations(block)
+            block_violations(block, now, keep, located)
                 .into_iter()
                 .map(|v| format!("question {expected}: {v}")),
         );
@@ -250,21 +266,21 @@ fn has_location(line: &str) -> bool {
         })
 }
 
-fn block_violations(block: &Block) -> Vec<String> {
+fn block_violations(block: &Block, now: &str, keep: &str, located: bool) -> Vec<String> {
     let mut violations = Vec::new();
-    match field_line(block, "Now") {
-        None => violations.push("no **Now:** line".to_string()),
-        Some(line) if !has_location(line) => {
-            violations.push("the **Now:** line gives no `path:line` location".to_string())
+    match field_line(block, now) {
+        None => violations.push(format!("no **{now}:** line")),
+        Some(line) if located && !has_location(line) => {
+            violations.push(format!("the **{now}:** line gives no `path:line` location"))
         }
         Some(_) => {}
     }
-    for label in ["Risk", "Question", "Options", "Keep", "A"] {
+    for label in ["Risk", "Question", "Options", keep, "A"] {
         if field_line(block, label).is_none() {
             violations.push(format!("no **{label}:** line"));
         }
     }
-    let known = ["Now", "Risk", "Question", "Options", "Keep", "A", "B"];
+    let known = [now, "Risk", "Question", "Options", keep, "A", "B"];
     for line in block.text.lines() {
         let rest = line.trim_start();
         let Some(after) = rest
