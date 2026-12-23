@@ -11,8 +11,9 @@ THEMES = {
     "dark": dict(bg="#191919", ink="#efefef", soft="#9c9c9c", line="#383838", rest="#6a6a6a", main="#338ced", on="#191919"),
 }
 
-# Decision 59 in DECISIONS.md: share of hidden requirements passed, weighted.
-PROJECTS = [("Just code it", 29.2), ("Interview and spec first", 74.5), ("RSDD", 84.1)]
+# Decision 59 in engine/DECISIONS.md: share of hidden requirements passed, weighted.
+# RSDD is the variant `control-list` there.
+PROJECTS = [("Just coding", 29.2), ("SDD", 74.5), ("RSDD", 84.4)]
 
 
 def text(x, y, value, color, size=15, weight=400, anchor="start"):
@@ -27,7 +28,7 @@ def svg(width, height, title, body, theme):
 
 
 def bars(title, note, rows, t):
-    left, right, top, step, thick = 210, 730, 96, 48, 22
+    left, right, top, step, thick = 130, 730, 96, 48, 22
     bottom = top + step * len(rows)
     body = [text(28, 40, title, t["ink"], 19, 650), text(28, 64, note, t["soft"], 14)]
     for tick in (0, 25, 50, 75, 100):
@@ -47,17 +48,16 @@ def bars(title, note, rows, t):
 
 
 STEPS = [
-    ("1", "Code", "An agent writes it", "without asking."),
-    ("2", "Review", "A fresh agent finds", "the open choices."),
-    ("3", "You decide", "Up to 4 questions and", "a list to object to."),
-    ("4", "Fix", "An agent changes", "what you rejected."),
+    ("1", "Walk through", "An agent goes through the", "implementation in its head."),
+    ("2", "You decide", "Up to 4 questions and", "a list to object to."),
+    ("3", "Code", "A fresh agent writes it", "to your answers."),
 ]
 
 
 def flow(t):
-    width, gap, body = 178, 20, []
+    width, gap, body = 244, 20, []
     for i, (number, name, one, two) in enumerate(STEPS):
-        x, you = 14 + i * (width + gap), number == "3"
+        x, you = 14 + i * (width + gap), name == "You decide"
         body.append(f'<rect x="{x}" y="14" width="{width}" height="122" rx="10" fill="{t["main"] if you else "none"}" '
                     f'stroke="{t["main"] if you else t["line"]}" stroke-width="1.5"/>')
         ink, soft = (t["on"], t["on"]) if you else (t["ink"], t["soft"])
@@ -67,7 +67,7 @@ def flow(t):
         body.append(text(x + 16, 116, two, soft, 13.5))
         if i:
             body.append(f'<path d="M{x - gap + 5} 75h9m-4 -4l4 4l-4 4" fill="none" stroke="{t["soft"]}" stroke-width="1.5"/>')
-    return svg(800, 150, "Code, review, you decide, fix", body, t)
+    return svg(800, 150, "Walk through the implementation, you decide, code", body, t)
 
 
 for name, theme in THEMES.items():

@@ -10,9 +10,10 @@
 
 </div>
 
-RSDD is a skill for coding agents like Claude Code. The agent writes the code
-first, then gives you a list of the decisions it made on its own. You say which
-ones are wrong, and it fixes them.
+RSDD is a skill for coding agents like Claude Code. Before any code is written,
+the agent walks through the implementation and gives you a list of the decisions
+it would otherwise make on its own. You say which ones are wrong, and only then
+it writes the code.
 
 ```sh
 npx rsdd install
@@ -20,7 +21,7 @@ npx rsdd install
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/projects-dark.svg">
-  <img alt="Requirements the task forgot to mention, and the agent still met: just code it 29.2%, interview and spec first 74.5%, RSDD 84.1%" src="assets/projects-light.svg" width="800">
+  <img alt="Requirements the task forgot to mention, and the agent still met: just coding 29.2%, SDD 74.5%, RSDD 84.4%" src="assets/projects-light.svg" width="800">
 </picture>
 
 <sub>Our own benchmark. We left requirements out of each task on purpose, let the
@@ -29,54 +30,58 @@ agent ask a simulated project owner, and checked the code with hidden tests.
 
 ## Why
 
+Coding agents make decisions for you and don't tell you. The task doesn't say how
+long an import may take, so the agent writes `timeout=900` and moves on. Whether you
+needed the data complete or needed it fast never comes up. You find out when it
+breaks.
+
 We had a project where we did everything you are supposed to do: interview, spec,
-review, tests. The agent still made a lot of wrong decisions along the way and
-never told us about them. We found out when the project broke.
+review, tests. The agent still made a lot of wrong decisions along the way, and we
+found out when the project broke.
 
 Our benchmark showed the same problem. Agents that were allowed to ask questions
 missed 174 requirements in total, and 170 of those had never come up in the
-conversation. When something did come up, the agent almost always got it right.
-
-You can catch these decisions by reading the whole diff, if you have the patience.
-A longer spec helps too, but some questions only occur to you once the code is
-there. With RSDD another agent reads the diff and writes the list for you.
+conversation. When something did come up, the agent almost always got it right. So
+the job is to get the decisions on the table.
 
 ## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/flow-dark.svg">
-  <img alt="Code, review, you decide, fix" src="assets/flow-light.svg" width="800">
+  <img alt="Walk through the implementation, you decide, code" src="assets/flow-light.svg" width="800">
 </picture>
 
-The reviewer is a separate agent with a clean context. It gets the task, the diff
-and the repository, but none of the coder's explanations, so it can't be talked
-into agreeing. It skips bugs and style and only collects choices that your task
-left open.
+In spec-driven development you write down what you want. Here it is reversed: the
+agent writes down what it is about to decide for you, and you correct it.
 
-Here is one from a benchmark run, shortened. The task asked for a function
-`get_positive` that returns "only positive numbers", but both examples in the task
-returned the negative ones. The coder went with the examples and wrote tests to
-match, so everything was green. Then the reviewer asked:
+Ask an agent whether it has questions, and it asks about what looks unclear in the
+task. RSDD makes it read the code the task touches, picture the implementation and
+go through it part by part: edge cases, failures, limits, existing data, who may do
+what. Everything the task doesn't settle becomes a question or a line in the list,
+even if the agent thinks the answer is obvious.
 
-> **1. Keep the positive numbers or the negative ones?**
-> **Now:** the code follows the examples and returns the numbers below zero. The
-> new tests check this too, so they pass whichever reading is wrong.
-> **Risk:** if "positive" was meant, every caller gets the opposite of what the
-> name promises, with no error.
+This is what you get. The task here is made up: "load the daily orders from the
+supplier's API".
+
+> **1. What matters more when the supplier is slow: finishing, or finishing on time?**
+> **Default:** the import gives up after 15 minutes and keeps what it has loaded.
+> **Risk:** on a slow day some orders are missing from the reports, and nothing
+> says so.
 >
-> - **Keep:** return negatives, matching the examples
-> - **A:** return positives, matching the name and the description
-> - **B:** return negatives and rename the function
+> - **Default:** stop after 15 minutes, keep the partial data
+> - **A:** no time limit, finish however long it takes
+> - **B:** stop after 15 minutes, keep nothing and report an error
 > - Not important, let the agent decide
 >
-> **This is what the code does now. Which lines are wrong?**
+> **This is what will be done where the task leaves it open. Which lines are wrong?**
 >
-> 2. Zero is never returned.
-> 3. Results keep the order of the input, and repeated values stay.
-> 4. Strings and `None` raise a `TypeError`; they are not skipped.
+> 2. A failed request is tried 3 more times, then the import stops.
+> 3. An order that is already in the database is overwritten.
+> 4. Orders the supplier has deleted stay in the database.
 
-The owner picked A and left the rest alone. A third agent changed the function and
-its tests, and that was it.
+You pick A, answer "3: keep ours if it was edited by hand", and leave the rest alone.
+A second agent with a clean context writes the code to your answers. At the end it
+also names what it still had to decide itself.
 
 You get at most 4 questions and 20 lines per task. Small tasks usually need far
 fewer.
@@ -85,9 +90,9 @@ fewer.
 
 | In your agent | What happens |
 |---|---|
-| `/rsdd <task>` | Writes the code, asks you, fixes it |
+| `/rsdd <task>` | Asks you, then writes the code |
 | `/rsdd <several tasks>` | Same for each task, in parallel where possible |
-| `/rsdd review` | Skips the coding and looks at changes you already have |
+| `/rsdd review` | Finds the decisions in changes you already have, and fixes what you reject |
 | `/rsdd review main..HEAD` | Same for a range of commits |
 
 You can put several tasks into one prompt, in any order:
@@ -97,9 +102,10 @@ You can put several tasks into one prompt, in any order:
 And put an export button into the toolbar.
 ```
 
-The button needs the export, so those two run one after the other. The login fix
-has nothing to do with them and runs at the same time in its own git worktree. The
-questions for all three come together at the end.
+The questions for all three come together at the start, and after that you are not
+needed. The button needs the export, so those two are written one after the other.
+The login fix has nothing to do with them and runs at the same time in its own git
+worktree.
 
 RSDD never commits to your branch. If you have uncommitted changes that aren't
 part of the task, it stays away from those files.
@@ -129,35 +135,36 @@ one. `RSDD_NO_UPDATE_CHECK=1` turns that off.
 
 ## Benchmark
 
-The chart covers 8 tasks in two small Python projects, 3 runs each. Every task has
-requirements that its text doesn't mention. A model plays the project owner: it
-knows them, but only answers what it is asked. "Interview and spec first" means up
-to five questions, then a spec, then the code. A task cost $2.16 on average with
-RSDD and $1.81 with the interview.
+The chart covers 8 tasks in two small Python projects, 3 runs each, with Claude Opus
+5.5. Every task has requirements that its text doesn't mention. A model plays the
+project owner: it knows them, but only answers what it is asked. "SDD" is an interview
+with up to five questions, then a spec, then the code.
+
+| | Hidden requirements met | Cost per task |
+|---|---:|---:|
+| Just coding | 29.2% | $0.61 |
+| SDD | 74.5% | $1.81 |
+| **RSDD** | **84.4%** | **$1.69** |
 
 Some things to know before you trust the chart:
 
 - The owner was a model, and it reads every line of the list. You might skim it.
-- We wrote the tasks ourselves. Nearly all of RSDD's lead over the interview comes
-  from one of the two projects. In the other they were about even.
-- We can't say that asking *after* the code is what helps. It may be the list
-  itself, whenever you get to see it.
-- Running several tasks in parallel is new and wasn't part of this.
+- We wrote the tasks ourselves. Most of RSDD's lead over SDD comes from one of the two
+  projects. In a smaller run on two other projects the two were about even: 76.7% for
+  RSDD, 77.7% for SDD.
+- SDD was limited to five questions per task; RSDD had four and the list. Without a
+  limit SDD asked 19 questions per task on those other projects and reached 83.6%
+  (one run).
+- RSDD's instructions are much longer than the ones for SDD. We can't say how much
+  comes from the list and how much from telling the agent where to look.
+- None of the hidden requirements is about timeouts or retries like in the example
+  above.
+- In the benchmark the coder was not allowed to write comments and did not report what
+  it still decided itself. In the skill it does both. Running several tasks in
+  parallel wasn't part of the benchmark either.
 
-We also ran [HumanEvalComm](https://arxiv.org/abs/2406.00215), a public benchmark
-of small functions with flawed descriptions. RSDD solved 99% of 120 tasks, compared
-to 65% without questions. The interview got 99% as well, so that benchmark can't
-tell the two apart.
-
-[`DECISIONS.md`](DECISIONS.md) has every experiment, including the ones that didn't
+The [experiment log](engine/DECISIONS.md) has every experiment, including the ones that didn't
 go our way, and [`engine`](engine) has the code that ran them.
-
-## Where the idea came from
-
-[Review Beats Planning](https://arxiv.org/abs/2603.03406) (Miller, 2026) found that
-writing code and then reviewing it beats planning first. In that paper models review
-each other's code for bugs. We wanted to try the same order with a person in the
-middle, making the decisions.
 
 ## License
 

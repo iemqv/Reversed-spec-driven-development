@@ -41,6 +41,15 @@ test("versions agree", () => {
   assert.equal(readFileSync(join(repo, "skills/rsdd/VERSION"), "utf8").trim(), version);
 });
 
+test("the skill's questions are the measured prompts with the limits filled in", () => {
+  const read = (file) => readFileSync(join(repo, file), "utf8");
+  for (const [brief, prompt] of [["asker", "list-before"], ["reviewer", "list-after"]]) {
+    const measured = read(`eval/prompts/${prompt}.md`).split("\n---\n\n").slice(1).join("\n---\n\n")
+      .replaceAll("{{QUESTION_LIMIT}}", "4").replaceAll("{{LINE_LIMIT}}", "20");
+    assert.equal(read(`skills/rsdd/agents/${brief}.md`), measured);
+  }
+});
+
 test("isNewer compares numbers and ignores what it cannot read", () => {
   assert.ok(isNewer("0.10.0", "0.9.9"));
   assert.ok(!isNewer("0.1.0", "0.1.0"));
@@ -51,7 +60,7 @@ test("isNewer compares numbers and ignores what it cannot read", () => {
 test("installs for the agents found, and into a project on request", async () => {
   const s = sandbox();
   assert.equal((await s.run("install", "--yes")).code, 0);
-  for (const file of ["SKILL.md", "agents/reviewer.md", "scripts/lanes.sh", "references/several-tasks.md"]) {
+  for (const file of ["SKILL.md", "agents/asker.md", "agents/reviewer.md", "scripts/lanes.sh", "references/several-tasks.md", "references/review.md"]) {
     assert.ok(existsSync(join(s.skill, file)), file);
   }
   assert.ok(!existsSync(join(s.home, ".cursor")));

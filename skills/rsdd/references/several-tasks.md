@@ -23,7 +23,7 @@ Then put the tasks into **lanes**:
   repository briefly to judge this.
 - **Different lanes**, in parallel: everything else.
 
-If all tasks land in one lane, they still get separate reviews and questions.
+If all tasks land in one lane, they still get separate questions.
 
 Show the split in a few lines and start **without waiting for approval**:
 
@@ -33,7 +33,43 @@ Show the split in a few lines and start **without waiting for approval**:
   lane 2: 2. fix login redirect
 ```
 
-## 2. Lanes
+## 2. Find the decisions
+
+Start the askers of **all tasks at the same time** (in Claude Code: several
+Agent calls in one message), each with its own `task.md` and the human's
+repository, which they only read.
+
+If a task needs the code of another one, give its asker a copy of `task.md`
+with this at the end, followed by the other task word for word. The coder gets
+`task.md` without it, because by then the code is there:
+
+```
+## Done before this task
+
+This task starts from the result of another one, which is not in the repository yet:
+```
+
+## 3. The human decides, once
+
+Wait until all askers are done. Then hold one session in the form of step 3 of
+`SKILL.md`:
+
+- First say what is coming: "3 tasks: 7 questions, 24 lines to look over".
+- Go **task by task**, not mixed: the questions of a task, then its list. Name
+  the task in every question. Number the lines through all tasks, so that
+  "14: no" is clear.
+- Order: tasks in the same lane keep their order. Otherwise the task whose
+  first question carries the worst risk goes first.
+- The limits (4 questions, 20 lines) hold **per task**. They are not a target:
+  a small task may have none. Never move questions from one task to another.
+- If two tasks propose **contradicting** decisions, ask about that first, as
+  one question. It is the only question you may add yourself.
+- If the same decision appears in several tasks, ask it once and write the
+  answer into each `task.md`.
+
+Append the answers to the `task.md` of each task.
+
+## 4. Lanes
 
 Each lane is a git worktree outside the repository, so that the agents cannot
 get in each other's way. The human's working tree stays untouched until step 6.
@@ -50,51 +86,18 @@ tests need installed dependencies, install them in the lane the way the
 project does. Do not copy or link files with secrets; if a test needs them,
 report it as not run.
 
-## 3. Code and review
+## 5. Code
 
-Start the first coder of **every lane at the same time** (in Claude Code:
-several Agent calls in one message). `{{REPO_DIR}}` is the lane. As soon as a
-coder is done:
+Start the first coder of **every lane at the same time**. `{{REPO_DIR}}` is the
+lane. As soon as a coder is done:
 
 ```
-tip=$(lanes.sh commit <run>/lane-1 "task 1")      # a local commit, on no branch
-git -C <run>/lane-1 diff --binary <previous tip or base> $tip > <run>/1/diff.patch
-lanes.sh add <repo> <run>/1/review $tip
+lanes.sh commit <run>/lane-1 "task 1"      # a local commit, on no branch; prints the new tip
 ```
 
-Then, without waiting for the other lanes, start at the same time:
-
-- the reviewer of this task, with `{{REPO_DIR}}` = `<run>/1/review`;
-- the coder of the next task in this lane.
-
-If a coder is blocked, the tasks that need its code stop too. The other lanes
-go on.
-
-## 4. The human decides, once
-
-Wait until all reviews are there. Then hold one session in the form of step 4
-of `SKILL.md`:
-
-- First say what is coming: "3 tasks: 7 questions, 24 lines to look over".
-- Go **task by task**, not mixed: the questions of a task, then its list. Name
-  the task in every question. Number the lines through all tasks, so that
-  "14: no" is clear.
-- Order: tasks in the same lane keep their order. Otherwise the task whose
-  first question carries the worst risk goes first.
-- The limits (4 questions, 20 lines) hold **per task**. They are not a target:
-  a small task may have none. Never move questions from one task to another.
-- If two tasks have made **contradicting** decisions, ask about that first, as
-  one question. It is the only question you may add yourself.
-- If the same decision appears in several tasks, ask it once and write the
-  answer into each spec.
-
-Write one `spec.md` per task.
-
-## 5. Fix
-
-Fixers of different lanes run at the same time. Within a lane they run in task
-order, each in the lane itself; after each one, `lanes.sh commit`. If a fixer
-returns a question, only its lane waits.
+Then start the coder of the next task in this lane, without waiting for the
+other lanes. If a coder is blocked, the tasks that need its code stop too. The
+other lanes go on.
 
 ## 6. Bring it together
 
@@ -104,9 +107,9 @@ lanes.sh merge <run>/merged $base <tip of lane 1>
 lanes.sh merge <run>/merged $base <tip of lane 2>
 ```
 
-If `merge` reports conflicts, launch a fixer in `<run>/merged` with a spec that
-holds the specs of the tasks involved, to resolve them without giving up any
-decision, then `lanes.sh commit <run>/merged "merge"`. If the decisions
+If `merge` reports conflicts, launch a coder in `<run>/merged` with a task file
+that holds the `task.md` of the tasks involved and asks to resolve the
+conflicts without giving up any decision, then `lanes.sh commit <run>/merged "merge"`. If the decisions
 themselves conflict, ask the human.
 
 Run the project's tests in `merged`: tasks that pass alone can break each
@@ -122,5 +125,5 @@ meantime. Do not work around that: show the human the reason and the path of
 `merged`.
 
 Afterwards remove the worktrees with `lanes.sh remove <repo> <dir>`, but only
-if `apply` succeeded. Finish with step 6 of `SKILL.md`, with one short summary
+if `apply` succeeded. Finish with step 5 of `SKILL.md`, with one short summary
 per task.

@@ -222,7 +222,7 @@ impl Setup {
         };
         let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         for name in [
-            "skills/rsdd/agents/coder.md",
+            "eval/prompts/coder.md",
             "eval/prompts/reviewer-v2.md",
             "skills/rsdd/agents/fixer.md",
             "eval/control-brief.md",
@@ -1010,6 +1010,44 @@ fn sdd_review_needs_a_finished_capped_interview() {
         &["--variants", "rsdd-list", "--question-limit", "1"],
         "--question-limit of 2",
     );
+}
+
+#[test]
+fn control_review_starts_from_a_finished_list_and_knows_its_answers() {
+    let s = Setup::new();
+    let only = ["--variants", "control-review"];
+    let args = [&["--model", "test-model", "--effort", "high"][..], &only].concat();
+    let output = s.run("", &args);
+    let error = String::from_utf8_lossy(&output.stderr).to_string();
+    assert!(!output.status.success());
+    assert!(
+        error.contains("control-review starts from finished control-list runs"),
+        "{error}"
+    );
+    assert!(s.calls().is_empty());
+
+    s.ok("", &["--variants", "control-list"]);
+    let calls = s.calls().len();
+    s.ok("", &only);
+    // Reviewer, owner and fixer; the start is not repeated.
+    let calls = s.calls().split_off(calls);
+    assert_eq!(calls.len(), 3);
+    assert_eq!(s.passes("control-review"), [true, true, true]);
+    let review = calls.iter().find(|c| c["role"] == "reviewer").unwrap();
+    assert!(
+        review["prompt"]
+            .as_str()
+            .unwrap()
+            .ends_with("these answers count as settled.\n")
+    );
+    assert_eq!(
+        review["given"].as_str().unwrap(),
+        read(&s.file("control-list", "coder-task.md"))
+    );
+    for call in &calls {
+        let shown = format!("{}{}{}", call["prompt"], call["args"], call["cwd"]);
+        assert!(!shown.contains("control-review"), "{shown}");
+    }
 }
 
 /// The comparison is meant to test the timing, not the prompt.

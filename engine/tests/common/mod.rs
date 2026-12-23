@@ -369,7 +369,7 @@ impl Fixture {
         let fake = base.join("bin/fake-claude");
         let fake_pi = base.join("bin/fake-pi");
 
-        write(&rsdd.join("skills/rsdd/agents/coder.md"), CODER_BRIEF);
+        write(&rsdd.join("eval/prompts/coder.md"), CODER_BRIEF);
         write(&rsdd.join("eval/prompts/reviewer-v2.md"), REVIEWER_BRIEF);
         write(&rsdd.join("skills/rsdd/agents/fixer.md"), "# fixer\n");
         write(&rsdd.join("skills/rsdd/SKILL.md"), "# rsdd\n");

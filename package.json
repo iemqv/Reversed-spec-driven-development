@@ -1,14 +1,13 @@
 {
   "name": "rsdd",
   "version": "0.1.0",
-  "description": "Reversed Spec-Driven Development: your coding agent writes the code first, then shows you the decisions it made for you.",
+  "description": "Reversed Spec-Driven Development: before your coding agent writes code, it shows you the decisions it would otherwise make for you.",
   "keywords": [
     "agent-skills",
     "ai-agents",
     "claude-code",
     "codex",
     "coding-agent",
-    "code-review",
     "human-in-the-loop",
     "llm",
     "rsdd",

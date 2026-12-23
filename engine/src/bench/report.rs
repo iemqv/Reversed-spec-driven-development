@@ -396,7 +396,7 @@ fn setup_lines(out: &mut String, bench: &Bench) {
     let _ = match setup.question_limit {
         Some(limit) => writeln!(
             out,
-            "- The human answers at most {limit} questions per task and run, except in `sdd`, which has no limit, and in `sdd-review`, which has it for the message after the code alone"
+            "- The human answers at most {limit} questions per task and run, except in `sdd`, which has no limit, and in `sdd-review` and `control-review`, which have it for the message after the code alone"
         ),
         None => writeln!(
             out,
@@ -555,7 +555,7 @@ pub fn build(benches: &[&Bench], request: &Request) -> Result<(String, Value)> {
             );
         }
     }
-    out.push_str("- `rsdd` and `rsdd-list` start from the result of `direct` for the same task and run, `sdd-review` from that of `sdd-capped`. Their sessions, cost, time and audit flags include those of the run they start from, so the columns must not be added up. Their questions and what these reveal do not: for `sdd-review` they are those of the message after the code, and the human has also answered the interview in `sdd-capped`. `hybrid` has a coder of its own.\n");
+    out.push_str("- `rsdd` and `rsdd-list` start from the result of `direct` for the same task and run, `sdd-review` from that of `sdd-capped`, `control-review` from that of `control-list`. Their sessions, cost, time and audit flags include those of the run they start from, so the columns must not be added up. Their questions and what these reveal do not: for `sdd-review` they are those of the message after the code, and the human has also answered the interview in `sdd-capped`; the same holds for `control-review` and the message in `control-list`. `hybrid` has a coder of its own.\n");
     out.push_str("- A requirement passes if all its hidden tests pass. By weight, it counts as often as its weight says.\n");
     out.push_str("- Every item the human answered counts as one question, requests to confirm something included. A list of decisions that stand unless the human objects is one item. The owner session splits an interview message into items and classes them all. A question beyond the limit never reaches the human.\n");
     out.push_str(

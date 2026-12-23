@@ -64,12 +64,14 @@ const SDD: &str = "sdd";
 const RSDD_LIST: &str = "rsdd-list";
 const CONTROL_LIST: &str = "control-list";
 const SDD_REVIEW: &str = "sdd-review";
+const CONTROL_REVIEW: &str = "control-review";
 const VARIANTS: &[&str] = &[
     DIRECT,
     RSDD,
     RSDD_LIST,
     CONTROL,
     CONTROL_LIST,
+    CONTROL_REVIEW,
     HYBRID,
     SDD_CAPPED,
     SDD_REVIEW,
@@ -79,7 +81,7 @@ const VARIANTS: &[&str] = &[
 const CHAINS: &[&[&str]] = &[
     &[DIRECT, RSDD, RSDD_LIST],
     &[CONTROL],
-    &[CONTROL_LIST],
+    &[CONTROL_LIST, CONTROL_REVIEW],
     &[HYBRID],
     &[SDD_CAPPED, SDD_REVIEW],
     &[SDD],
@@ -90,6 +92,7 @@ fn starts_from(variant: &str) -> Option<&'static str> {
     match variant {
         RSDD | RSDD_LIST => Some(DIRECT),
         SDD_REVIEW => Some(SDD_CAPPED),
+        CONTROL_REVIEW => Some(CONTROL_LIST),
         _ => None,
     }
 }
@@ -149,7 +152,7 @@ pub struct Args {
     #[arg(
         long,
         value_delimiter = ',',
-        help = "Of direct, rsdd, rsdd-list, control, control-list, hybrid, sdd-capped, sdd-review and sdd (default: direct,rsdd,control,sdd). rsdd and rsdd-list start from direct, so they always bring direct along. sdd-review starts from sdd-capped, which must be finished or given too. The report also covers what earlier calls left in the output directory; with --report-only it covers all of that, or only the variants given here"
+        help = "Of direct, rsdd, rsdd-list, control, control-list, control-review, hybrid, sdd-capped, sdd-review and sdd (default: direct,rsdd,control,sdd). rsdd and rsdd-list start from direct, so they always bring direct along. sdd-review starts from sdd-capped and control-review from control-list, which must be finished or given too. The report also covers what earlier calls left in the output directory; with --report-only it covers all of that, or only the variants given here"
     )]
     variants: Vec<String>,
     #[arg(
@@ -161,7 +164,7 @@ pub struct Args {
     #[arg(
         long,
         default_value_t = MAX_QUESTIONS,
-        help = "Most questions the human answers per task and run, in every variant except sdd; a list of decisions counts as one, and sdd-review has this limit for its message after the code alone"
+        help = "Most questions the human answers per task and run, in every variant except sdd; a list of decisions counts as one, and sdd-review and control-review have this limit for their message after the code alone"
     )]
     question_limit: usize,
     #[arg(long, default_value_t = 1, help = "Variants run in parallel")]
@@ -341,15 +344,18 @@ pub fn run(args: Args) -> Result<()> {
         );
     }
     if args.question_limit < 2
-        && [RSDD_LIST, CONTROL_LIST, SDD_REVIEW]
+        && [RSDD_LIST, CONTROL_LIST, CONTROL_REVIEW, SDD_REVIEW]
             .iter()
             .any(|v| variants.contains(v))
     {
         bail!("the list counts as one question, so its variants need a --question-limit of 2");
     }
     let benches = open_all(&args, &variants)?;
-    if !args.report_only && variants.contains(&SDD_REVIEW) && !variants.contains(&SDD_CAPPED) {
-        require_finished(&benches, SDD_CAPPED, args.runs)?;
+    for review in [SDD_REVIEW, CONTROL_REVIEW] {
+        let base = starts_from(review).expect("a review has a start");
+        if !args.report_only && variants.contains(&review) && !variants.contains(&base) {
+            require_finished(&benches, review, base, args.runs)?;
+        }
     }
 
     if !args.report_only {
@@ -428,7 +434,7 @@ pub fn run(args: Args) -> Result<()> {
 }
 
 /// Before any session starts, so that a missing start costs nothing.
-fn require_finished(benches: &[Bench], variant: &str, runs: u32) -> Result<()> {
+fn require_finished(benches: &[Bench], review: &str, variant: &str, runs: u32) -> Result<()> {
     let mut missing = Vec::new();
     for bench in benches {
         for task in &bench.tasks {
@@ -443,7 +449,7 @@ fn require_finished(benches: &[Bench], variant: &str, runs: u32) -> Result<()> {
     }
     if !missing.is_empty() {
         bail!(
-            "{SDD_REVIEW} starts from finished {variant} runs, and these are missing or not finished: {}; add {variant} to --variants",
+            "{review} starts from finished {variant} runs, and these are missing or not finished: {}; add {variant} to --variants",
             missing.join(", ")
         );
     }
@@ -1063,6 +1069,7 @@ fn run_variant(
         RSDD | RSDD_LIST => unit.rsdd(run, variant == RSDD_LIST),
         CONTROL_LIST => unit.control_list(),
         SDD_REVIEW => unit.sdd_review(run),
+        CONTROL_REVIEW => unit.control_review(run),
         CONTROL => unit.control(),
         HYBRID => unit.hybrid(),
         SDD_CAPPED => unit.sdd(Some(bench.question_limit()?)),
@@ -1497,6 +1504,16 @@ impl Unit<'_> {
             );
         }
         self.review_and_fix(&task, &diff, settled, true)
+    }
+
+    /// The review of `rsdd-list` on the result of `control-list`. The limit
+    /// counts from here; the reviewer sees the task as the coder got it, with
+    /// the first message and its answers.
+    fn control_review(&mut self, run: u32) -> Result<()> {
+        let (dir, record, diff) = self.start_from(CONTROL_LIST, run)?;
+        let task = fs::read_to_string(dir.join("coder-task.md"))
+            .context("cannot read the coder's task")?;
+        self.review_and_fix(&task, &diff, !record.questions.is_empty(), true)
     }
 
     /// `control` with a list of decisions as the last item of its message.

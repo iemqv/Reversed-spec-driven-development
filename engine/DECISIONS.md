@@ -1,7 +1,10 @@
-# Decisions
+# Experiment log
 
-Choices for the evaluation engine (`docs/engine-design.md`) that the task left
-open, confirmed by the human in the RSDD review of the design note.
+Every decision and result behind the evaluation engine and the benchmark, in the
+order they were made. A later entry can replace an earlier one. `rsdd-list`,
+`control-list` and the like are variants of the engine; the skill `rsdd` is
+`control-list` (66). The design note and the protocol in `docs/` that early
+entries mention are only in the git history.
 
 ## 1. What counts as one grill-me question
 
@@ -1129,3 +1132,96 @@ inputs unchanged at the end), and how it is shown.
 **Consequence:** both ways of asking reach the ceiling, so the benchmark shows
 that asking matters and cannot rank the two. The README says this in words and
 has no chart of it (agreed with the human).
+
+## 64. Does the code still show something after a list before it?
+
+**Decision:** how to test whether written code brings up decisions that a
+careful look before the code did not. Written before any session; the human
+agreed to the run and its cost of about $30.
+
+**Why:** 59 compared the list before the code with the list after it and
+showed no difference. A look at the saved runs explains part of it: both
+prompts make the agent spell out its decisions, before the code by picturing
+the implementation, and both raise mostly the same requirements. So 59 does
+not say whether the code adds something to a list made before it.
+
+**Answer:** a new variant `control-review`: it starts from the finished result
+of `control-list` and adds the message and the fix of `rsdd-list`. The
+reviewer sees the first message and its answers, which count as settled.
+Projects C and D, 8 tasks, 3 runs, prompts, model and effort as in 59. The
+runs of `control-list` are those of 59 and are not repeated.
+
+Better as in 50: at least 5 points over `control-list`, ahead in at least 5 of
+8 tasks, behind in at most 2. Anything else is "no difference shown". Also
+reported, deciding nothing: how many of the requirements that `control-list`
+failed are raised after the code, how many pass then, and how many that passed
+before fail afterwards.
+
+- Better: a check after the code adds to a list before it. This alone does not
+  show that the code is the reason, because the human gets a second message
+  and the code a second pass. Before the README says that it is the code, a
+  second look without the code has to do worse.
+- No difference shown: on tasks of this size the check does not earn its cost
+  after a list, and the README does not claim that it does.
+
+**Known limits:** the tasks have been used before, and their results are known
+to whoever wrote this, though no prompt is changed. At 84.4 there are only
+15.6 points left to gain. No task has a hidden requirement about a technical
+constant such as a timeout, the example that led to this question, so a
+negative result says nothing about those.
+
+## 65. Result of the check after a list
+
+**Decision:** what the run of 64 shows (24 runs, about $32, prompts and
+projects unchanged).
+
+**Answer:** weighted share of hidden requirements passed: `control-list` 84.4,
+`control-review` 87.3. That is +2.9, ahead in 4 of 8 tasks, equal in 4, behind
+in none. Below the 5 points and the 5 tasks of 50: no difference shown.
+
+- Of the 37 requirements that `control-list` failed, 6 were raised after the
+  code, and all 6 then passed. 3 of the 6 had been raised before the code
+  already and were still not met; only 3 were new to the conversation.
+- The other 31 were not raised after the code either: 18 of class `task`, 11
+  of class `repo`, 2 of class `code`.
+- One requirement that had passed failed after the fix.
+- The full cost per task rises from $1.69 to $3.03.
+
+One run failed because the simulated owner twice broke its output format. It
+was repeated, as 50 says for technical failures. The first start was refused
+because the reviewer prompt had been renamed; the hash of the limit sentences,
+which includes the file name, was updated in a copy of the results after a
+check that nothing else had changed.
+
+**Consequence:** by 64 the check does not earn its cost after a list on tasks
+of this size, and the README does not claim that it does. The control without
+the code is not run, since there is no gain to explain. Hidden requirements
+about technical constants, retries or partial failures are still untested.
+
+## 66. RSDD asks before the code
+
+**Decision:** which variant the skill `rsdd` is (made by the human). Replaces
+60.
+
+**Answer:** `control-list`: the asker walks through the implementation and
+gives the human at most 4 questions and a list of at most 20 decisions, then
+the coder writes the code against the answers. By 59 and 65 asking after the
+code, or again after it, is not shown to be better, and this is the cheapest
+of the list variants ($1.69 per task). It is chosen for cost and simplicity,
+not for a better score.
+
+**Consequence:**
+
+- `skills/rsdd/agents/asker.md` is `eval/prompts/list-before.md` with its
+  limits filled in. A test keeps the two the same.
+- The coder brief of the experiments forbids comments, because a reviewer read
+  the code next and a fixer added them later. Neither follows now. The skill
+  has a new coder brief that allows comments and reports what was still
+  decided without the human. It has not been measured. The measured one is
+  `eval/prompts/coder.md`, and the engine uses it there.
+- `/rsdd review` keeps the reviewer and the fixer, for code that exists. It is
+  the step that passed in 59 after an interview.
+- With several tasks all questions now come before any code. Not measured.
+- In the engine the variant called `rsdd` still asks after the
+  code. The names there are not changed, because saved results use them.
+- HumanEvalComm (63) was run with `rsdd-list` and is no longer in the README.

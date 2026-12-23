@@ -154,7 +154,7 @@ async function install(options) {
   p.log.success(`Installed rsdd ${VERSION}\n${done.map((dir) => dim(shown(dir))).join("\n")}`);
   p.note(
     [
-      `${bold("/rsdd <task>")}           code first, then your decisions`,
+      `${bold("/rsdd <task>")}           your decisions first, then the code`,
       `${bold("/rsdd <many tasks>")}     independent ones run in parallel`,
       `${bold("/rsdd review")}           decisions in code you already have`,
     ].join("\n"),
