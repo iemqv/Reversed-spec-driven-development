@@ -8,37 +8,38 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/iemqv/Reversed-spec-driven-development/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/iemqv/Reversed-spec-driven-development/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/rsdd?style=flat-square&color=666666)](LICENSE)
 
-[Why](#why) · [How it works](#how-it-works) · [Usage](#usage) · [Results](#results) · [Limits](#limits)
-
 </div>
 
-RSDD is a skill for coding agents. The agent writes the code first. Then it
-shows you, in plain words, what it decided for you, and changes whatever you
-disagree with.
+RSDD is a skill for coding agents like Claude Code. The agent writes the code
+first, then gives you a list of the decisions it made on its own. You say which
+ones are wrong, and it fixes them.
 
 ```sh
 npx rsdd install
 ```
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/projects-dark.svg">
+  <img alt="Requirements the task forgot to mention, and the agent still met: just code it 29.2%, interview and spec first 74.5%, RSDD 84.1%" src="assets/projects-light.svg" width="800">
+</picture>
+
+<sub>Our own benchmark. We left requirements out of each task on purpose, let the
+agent ask a simulated project owner, and checked the code with hidden tests.
+[How we measured, and what to be careful about](#benchmark)</sub>
+
 ## Why
 
-You ask an agent for a feature. It builds it, the tests pass, the summary sounds
-right. Along the way it also decided what happens to existing records, who may
-use the new button and what a failed payment looks like. It mentioned none of
-that.
+We had a project where we did everything you are supposed to do: interview, spec,
+review, tests. The agent still made a lot of wrong decisions along the way and
+never told us about them. We found out when the project broke.
 
-You have two ways to find out:
+Our benchmark showed the same problem. Agents that were allowed to ask questions
+missed 174 requirements in total, and 170 of those had never come up in the
+conversation. When something did come up, the agent almost always got it right.
 
-- **Read the whole diff.** The decisions are in there, spread over hundreds of
-  lines that are fine.
-- **Write a detailed spec first.** Then you have to think of every question
-  before there is any code to raise it.
-
-Silence is what does the damage. In our benchmark the agents that could ask
-questions still missed 174 requirements. **170 of them had never come up in the
-conversation.** What did come up was nearly always built correctly.
-
-So RSDD brings the decisions up, and leaves the code to the agents.
+You can catch these decisions by reading the whole diff, if you have the patience.
+A longer spec helps too, but some questions only occur to you once the code is
+there. With RSDD another agent reads the diff and writes the list for you.
 
 ## How it works
 
@@ -47,14 +48,15 @@ So RSDD brings the decisions up, and leaves the code to the agents.
   <img alt="Code, review, you decide, fix" src="assets/flow-light.svg" width="800">
 </picture>
 
-The reviewer starts with a clean context. It sees the task, the diff and the
-repository, but not the reasoning of the agent that wrote the code. It does not
-look for bugs. It looks for choices your task left open.
+The reviewer is a separate agent with a clean context. It gets the task, the diff
+and the repository, but none of the coder's explanations, so it can't be talked
+into agreeing. It skips bugs and style and only collects choices that your task
+left open.
 
-You get one message. This one is real, only shortened. The task was a function
-`get_positive` that should "return only positive numbers", but both examples in
-it returned the negative ones. The agent followed the examples, wrote tests that
-agreed with it, and reported that it was done.
+Here is one from a benchmark run, shortened. The task asked for a function
+`get_positive` that returns "only positive numbers", but both examples in the task
+returned the negative ones. The coder went with the examples and wrote tests to
+match, so everything was green. Then the reviewer asked:
 
 > **1. Keep the positive numbers or the negative ones?**
 > **Now:** the code follows the examples and returns the numbers below zero. The
@@ -73,91 +75,89 @@ agreed with it, and reported that it was done.
 > 3. Results keep the order of the input, and repeated values stay.
 > 4. Strings and `None` raise a `TypeError`; they are not skipped.
 
-You answer `1a, the rest is fine`. A third agent makes that change, corrects the
-tests and touches nothing else.
+The owner picked A and left the rest alone. A third agent changed the function and
+its tests, and that was it.
+
+You get at most 4 questions and 20 lines per task. Small tasks usually need far
+fewer.
 
 ## Usage
 
 | In your agent | What happens |
 |---|---|
-| `/rsdd <task>` | Code, your decisions, fix |
-| `/rsdd <several tasks>` | The same for each task, in parallel where possible |
-| `/rsdd review` | Your decisions on code that already exists |
-| `/rsdd review main..HEAD` | The same for a range of commits |
+| `/rsdd <task>` | Writes the code, asks you, fixes it |
+| `/rsdd <several tasks>` | Same for each task, in parallel where possible |
+| `/rsdd review` | Skips the coding and looks at changes you already have |
+| `/rsdd review main..HEAD` | Same for a range of commits |
 
-**Several tasks.** Put them into one prompt and don't worry about the order:
+You can put several tasks into one prompt, in any order:
 
 ```
 /rsdd Add CSV export to the reports page. Fix the redirect after login.
 And put an export button into the toolbar.
 ```
 
-RSDD splits the prompt, sees that the button needs the export, and runs the
-login fix next to them in its own git worktree. You are asked once, task by
-task, when everything is ready.
+The button needs the export, so those two run one after the other. The login fix
+has nothing to do with them and runs at the same time in its own git worktree. The
+questions for all three come together at the end.
 
-**Your work is safe.** RSDD leaves uncommitted changes that are not part of the
-task alone, and it does not commit to your branch.
-
-## Results
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/projects-dark.svg">
-  <img alt="Hidden requirements met: no questions 29.2%, interview, spec, code 74.5%, RSDD 84.1%" src="assets/projects-light.svg" width="800">
-</picture>
-
-Each task has requirements that its text does not mention, and a simulated owner
-who knows them and answers only what is asked. Hidden tests then check the code.
-"Interview, spec, code" may ask five questions before it starts.
-
-All sessions used Claude Opus 5.5. A task cost $2.16 on average with RSDD and
-$1.81 with the interview.
-
-On [HumanEvalComm](https://arxiv.org/abs/2406.00215), a public benchmark of small
-functions with flawed descriptions, RSDD solved 99% of 120 tasks, up from 65%
-without questions. The interview did equally well: these tasks are too small to
-tell the two apart.
-
-## Limits
-
-- **The owner was a model.** It reads every line. You may skim the list, and
-  what you skim over stays in the code.
-- **Our tasks are synthetic,** in small Python projects. Nearly all of the lead
-  over the interview came from one of the two projects.
-- **We have not shown that asking after the code is what helps.** Showing the
-  list of decisions may matter more than when you see it.
-- **Parallel tasks are new** and were not part of the benchmark.
-
-Every experiment, including those that went against us, is in
-[`DECISIONS.md`](DECISIONS.md). The engine that ran them is in
-[`engine`](engine).
+RSDD never commits to your branch. If you have uncommitted changes that aren't
+part of the task, it stays away from those files.
 
 ## Install and update
 
-`npx rsdd install` finds your agents and asks where to put the skill. It needs
-Node.js 20.12 or newer.
+You need Node.js 20.12 or newer. `npx rsdd install` looks for your agents and asks
+where to put the skill. To skip the questions:
 
 ```sh
-npx rsdd install --global --agent claude --yes   # no questions
-npx rsdd@latest update                           # update every copy
+npx rsdd install --global --agent claude --yes
+```
+
+It knows where Claude Code, Codex, Cursor, Gemini CLI, OpenCode and pi keep their
+skills. We have only tested RSDD itself with Claude Code, so if you try it
+elsewhere, [tell us how it went](https://github.com/iemqv/Reversed-spec-driven-development/issues).
+
+```sh
+npx rsdd@latest update
 npx rsdd uninstall
 ```
 
-It can install for Claude Code, Codex, Cursor, Gemini CLI, OpenCode and pi. We
-have tested the method only with Claude Code. Copies you have edited are not
-replaced without asking.
+If you edited your copy of the skill, `update` asks before replacing it.
 
-The skill tells you when a new version is out. For that it asks the npm registry
-for the latest version, at most once a day. Set `RSDD_NO_UPDATE_CHECK=1` to turn
-this off.
+The skill checks npm for a new version at most once a day and tells you if there is
+one. `RSDD_NO_UPDATE_CHECK=1` turns that off.
 
-## Background
+## Benchmark
 
-The project began with
-[Review Beats Planning](https://arxiv.org/abs/2603.03406) (Miller, 2026), where
-code, review and fix beat planning first. That paper has models look for bugs,
-with no human involved. RSDD asks a different question: what did the agent decide
-that was yours to decide?
+The chart covers 8 tasks in two small Python projects, 3 runs each. Every task has
+requirements that its text doesn't mention. A model plays the project owner: it
+knows them, but only answers what it is asked. "Interview and spec first" means up
+to five questions, then a spec, then the code. A task cost $2.16 on average with
+RSDD and $1.81 with the interview.
+
+Some things to know before you trust the chart:
+
+- The owner was a model, and it reads every line of the list. You might skim it.
+- We wrote the tasks ourselves. Nearly all of RSDD's lead over the interview comes
+  from one of the two projects. In the other they were about even.
+- We can't say that asking *after* the code is what helps. It may be the list
+  itself, whenever you get to see it.
+- Running several tasks in parallel is new and wasn't part of this.
+
+We also ran [HumanEvalComm](https://arxiv.org/abs/2406.00215), a public benchmark
+of small functions with flawed descriptions. RSDD solved 99% of 120 tasks, compared
+to 65% without questions. The interview got 99% as well, so that benchmark can't
+tell the two apart.
+
+[`DECISIONS.md`](DECISIONS.md) has every experiment, including the ones that didn't
+go our way, and [`engine`](engine) has the code that ran them.
+
+## Where the idea came from
+
+[Review Beats Planning](https://arxiv.org/abs/2603.03406) (Miller, 2026) found that
+writing code and then reviewing it beats planning first. In that paper models review
+each other's code for bugs. We wanted to try the same order with a person in the
+middle, making the decisions.
 
 ## License
 

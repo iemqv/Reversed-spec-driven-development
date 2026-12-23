@@ -12,7 +12,7 @@ THEMES = {
 }
 
 # Decision 59 in DECISIONS.md: share of hidden requirements passed, weighted.
-PROJECTS = [("No questions", 29.2), ("Interview, spec, code", 74.5), ("RSDD", 84.1)]
+PROJECTS = [("Just code it", 29.2), ("Interview and spec first", 74.5), ("RSDD", 84.1)]
 
 
 def text(x, y, value, color, size=15, weight=400, anchor="start"):
@@ -73,4 +73,4 @@ def flow(t):
 for name, theme in THEMES.items():
     (HERE / f"flow-{name}.svg").write_text(flow(theme))
     (HERE / f"projects-{name}.svg").write_text(
-        bars("Hidden requirements met", "Our benchmark: 8 tasks in 2 small projects, 3 runs each", PROJECTS, theme))
+        bars("Requirements the task forgot to mention, and the agent still met", "8 coding tasks, 3 runs each, Claude Opus 5.5", PROJECTS, theme))
